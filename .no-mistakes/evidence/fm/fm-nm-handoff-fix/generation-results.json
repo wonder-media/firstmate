@@ -1,0 +1,49 @@
+[
+  {
+    "command": [
+      "bin/fm-brief.sh",
+      "fm74-default",
+      "synthetic-project",
+      "--mode",
+      "no-mistakes"
+    ],
+    "exit": 0,
+    "stdout": "scaffolded: {run-worktree}/.fm74-test/home/data/fm74-default/brief.md (ship, mode=no-mistakes; replace {TASK} and {FIRSTMATE_SPEC})\n",
+    "artifact": "default-brief.md"
+  },
+  {
+    "command": [
+      "bin/fm-brief.sh",
+      "fm74-manual",
+      "synthetic-project",
+      "--mode",
+      "no-mistakes",
+      "--pr",
+      "manual"
+    ],
+    "exit": 0,
+    "stdout": "scaffolded: {run-worktree}/.fm74-test/home/data/fm74-manual/brief.md (ship, mode=no-mistakes pr=manual; replace {TASK} and {FIRSTMATE_SPEC})\n",
+    "artifact": "manual-brief.md"
+  },
+  {
+    "command": [
+      "bin/fm-brief.sh",
+      "fm74-gerrit",
+      "synthetic-project",
+      "--mode",
+      "no-mistakes",
+      "--forge",
+      "gerrit"
+    ],
+    "exit": 0,
+    "stdout": "scaffolded: {run-worktree}/.fm74-test/home/data/fm74-gerrit/brief.md (ship, mode=no-mistakes forge=gerrit shape=squash; replace {TASK} and {FIRSTMATE_SPEC})\n",
+    "artifact": "gerrit-brief.md"
+  },
+  {
+    "command": [
+      "bin/fm-branch-prompt.sh"
+    ],
+    "exit": 0,
+    "artifact": "supervision-prompt.md"
+  }
+]
