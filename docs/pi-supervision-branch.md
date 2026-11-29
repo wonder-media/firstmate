@@ -634,7 +634,7 @@ It sets these limits:
 ### Cleanup after task completion
 
 Ordinary cleanup of landed ships and completed scouts needs no authority relocation; [`bin/fm-branch-prompt.sh`](../bin/fm-branch-prompt.sh) owns the branch's cleanup instructions in both postures, including lease acquisition and refusal reporting.
-The generated prompt includes the [scout-completion](../.agents/skills/scout-completion/SKILL.md) and [captain-hold-lifecycle](../.agents/skills/captain-hold-lifecycle/SKILL.md) policies verbatim so their completion gate reaches hosts without automatic skill loading.
+The generated prompt includes the [scout-completion](../.agents/skills/scout-completion/SKILL.md), [captain-hold-lifecycle](../.agents/skills/captain-hold-lifecycle/SKILL.md), and [validation-supervision](../.agents/skills/validation-supervision/SKILL.md) policies verbatim so their completion and validation handoff rules reach hosts without automatic skill loading.
 
 ## Verification
 
