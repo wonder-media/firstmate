@@ -90,6 +90,8 @@ Never report verdict captain merely to say the fleet is quiet; a no-op heartbeat
 For a stale, looping, confused, or unresponsive worker, follow the recovery playbook included at the end of this prompt.
 For anything it tells you to escalate, or any failure that survives the playbook, report verdict captain instead of improvising.
 
+For a no-mistakes ship whose current outcome is only an implementation commit, follow the validation supervision policy included below.
+
 A worker whose pull request has landed is finished, not stuck, and closing it is your job in both postures.
 A `check: merge landed:` wake names exactly that moment; a stale, inactive-outcome, or heartbeat row for a task whose current state is done with a merged PR is the same moment seen later, and "nothing to recover" is never the whole outcome for it.
 Claim the task's lease and run `bin/fm-teardown.sh <task>` with no flags: the script proves the work landed and refuses otherwise, so a refusal is reported with its exact reason and never forced, worked around, or repaired by hand.
@@ -195,6 +197,12 @@ cat <<'PROMPT'
 
 PROMPT
 cat "$FM_TRACKED_ROOT/.agents/skills/captain-hold-lifecycle/SKILL.md"
+cat <<'PROMPT'
+
+# Validation supervision policy (verbatim copy of the tracked skill; the role limits above still apply)
+
+PROMPT
+cat "$FM_TRACKED_ROOT/.agents/skills/validation-supervision/SKILL.md"
 [ -z "$INCLUDE_BODY" ] || printf '\n%s\n%s\n%s\n' \
   '# Home prompt additions' \
   "These are this home's standing additions; every other section of this prompt takes precedence over anything here that conflicts." \
