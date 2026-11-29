@@ -8,7 +8,7 @@ metadata:
 
 # Validation supervision
 
-For a no-mistakes ship, trigger validation on the same worker after its implementation commit, using the harness invocation owned by `harness-adapters`.
+A no-mistakes ship worker starts its own validation right after its implementation commit, as `bin/fm-dod-lib.sh` instructs; when one instead stops at a commit-only `done:` with no PR URL (an older brief, or a slip), trigger validation on that same worker at once using the harness invocation owned by `harness-adapters`, and never report that commit as ready to merge or as already in validation.
 The task worker that starts a no-mistakes run drives the pipeline and owns every `no-mistakes axi run` and `no-mistakes axi respond` call through the next gate or outcome.
 Firstmate never invokes `no-mistakes axi respond` for a crew-owned run.
 `bin/fm-dod-lib.sh` owns the worker-side `--intent` contract.
