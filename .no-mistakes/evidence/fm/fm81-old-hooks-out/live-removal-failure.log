@@ -1,0 +1,13 @@
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.fm81-validation/lab4
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  repair missing watcher supervision with a foreground checkpoint: bin/fm-watch-checkpoint.sh --seconds 300.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+rm: {run-worktree}/.fm81-validation/lab4/state/localmate.pi-ext.ts: is a directory
+warning: firstmate could not remove its own lifecycle artifact {run-worktree}/.fm81-validation/lab4/state/localmate.pi-ext.ts while retiring localmate; remove it by hand, or a re-leased home will keep signalling for a retired task
+rm: {run-worktree}/.fm81-validation/lab4/state/localmate.pi-ext.ts: is a directory
+
+exit=1

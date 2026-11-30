@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "child_home_exists": false,
+  "current_task_settings_exists": false,
+  "pi_extension_exists": false,
+  "omp_extension_exists": false,
+  "other_task_settings": "other task must survive\n",
+  "original_settings_inode_content": "{\"permissions\":{\"allow\":[\"Bash(echo fixture)\"]},\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo user-hook\"}]}]},\"env\":{\"KEEP\":\"yes\"}}\n"
+}
