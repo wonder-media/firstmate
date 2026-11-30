@@ -723,7 +723,119 @@ RUBY
   pass "CI matrices cover every executable serial lane and canonical lint root exactly once"
 }
 
+test_ci_keeps_the_timecap_safeguards() {
+  FM_CI_EXPRESSION="$EXPRESSION_RUBY" ruby -ryaml -ropen3 -rtmpdir -rfileutils -rdigest - "$CI_WORKFLOW" <<'RUBY' || fail "CI timecap safeguards"
+doc = YAML.load_file(ARGV[0])
+jobs = doc.fetch("jobs")
+lint = jobs.fetch("lint")
+raise "lint timeout-minutes must stay 30" unless lint.fetch("timeout-minutes") == 30
+raise "lint matrix must be four partitions" unless lint.fetch("strategy").fetch("matrix").fetch("partition") == [1, 2, 3, 4]
+steps = lint.fetch("steps")
+raise "lint must cache pinned tools" unless steps.any? { |s| s["uses"].to_s.start_with?("actions/cache@") }
+cache = steps.find { |s| s["uses"].to_s.start_with?("actions/cache@") } or raise "lint cache step missing"
+key = cache.dig("with", "key").to_s
+eval(ENV.fetch("FM_CI_EXPRESSION"))
+def render(text, context, files = {})
+  text.gsub(/\$\{\{(.*?)\}\}/m) do
+    expression = Regexp.last_match(1).strip
+    if expression.start_with?("hashFiles(")
+      args = expression.delete_prefix("hashFiles(").delete_suffix(")").split(",").map do |arg|
+        Expression.evaluate(arg.strip, context)
+      end
+      Digest::SHA256.hexdigest(args.map { |path| files.fetch(path) }.join)
+    else
+      Expression.evaluate(expression, context).to_s
+    end
+  end
+end
+
+def check_cache(key)
+  context = {"runner.os" => "Linux", "runner.arch" => "X64"}
+  files = {"bin/fm-install-shellcheck.sh" => "shellcheck-v1", "bin/fm-install-actionlint.sh" => "actionlint-v1"}
+  baseline = render(key, context, files)
+  {"runner.os" => "macOS", "runner.arch" => "ARM64"}.each do |axis, value|
+    raise "cache ignores #{axis}" if render(key, context.merge(axis => value), files) == baseline
+  end
+  files.each_key do |path|
+    raise "cache ignores #{path}" if render(key, context, files.merge(path => "new installer")) == baseline
+  end
+end
+
+def execute_step(step, context)
+  Dir.mktmpdir("fm-ci-command") do |dir|
+    FileUtils.mkdir_p("#{dir}/bin")
+    %w[fm-lint.sh fm-test-run.sh fm-ci-budget-warn.sh].each do |command|
+      path = "#{dir}/bin/#{command}"
+      File.write(path, "#!/usr/bin/env bash\nprintf '%s\\0' \"#{command}\" \"$@\" >> \"$FM_COMMAND_LOG\"\n")
+      File.chmod(0755, path)
+    end
+    log = "#{dir}/calls"
+    env = {"RUNNER_TEMP" => dir, "FM_COMMAND_LOG" => log}
+    step.fetch("env", {}).each { |key, value| env[key] = render(value.to_s, context) }
+    raise "step condition prevents execution" unless Expression.condition(step["if"], context)
+    output, status = Open3.capture2e(env, "bash", "-c", render(step.fetch("run"), context), chdir: dir)
+    raise "workflow command failed: #{output}" unless status.success?
+    File.exist?(log) ? File.binread(log).split("\0") : []
+  end
+end
+check_cache(key)
+raise "lint checkout must fetch full history for --changed" unless steps.any? { |s|
+  s["uses"].to_s.include?("actions/checkout@") && s.dig("with", "fetch-depth") == 0
+}
+lint_run = steps.find { |s| s["name"] == "Lint canonical partition" } or raise "lint step missing"
+%w[pull_request push].each do |event|
+  args = execute_step(lint_run, {"github.event_name" => event, "matrix.partition" => 2, "strategy.job-total" => 4})
+  raise "lint partition was not executed" unless args[0, 3] == ["fm-lint.sh", "--partition", "2of4"]
+  raise "incorrect changed-file lint scope for #{event}" unless args.include?("--changed") == (event == "pull_request")
+end
+raise "lint must keep FM_LINT_JOBS=1" unless lint_run.dig("env", "FM_LINT_JOBS") == "1"
+
+serial = jobs.fetch("tests-portable-serial")
+raise "serial timeout-minutes must stay 30" unless serial.fetch("timeout-minutes") == 30
+
+%w[tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-serial].each do |name|
+  job = jobs.fetch(name)
+  raise "#{name} timeout-minutes must stay 30" unless job.fetch("timeout-minutes") == 30
+  job_steps = job.fetch("steps")
+  tool_cache = job_steps.find { |s|
+    s["uses"].to_s.start_with?("actions/cache@") && s.dig("with", "path").to_s.include?("fm-ci-tools")
+  } or raise "#{name} must cache pinned tools"
+  check_cache(tool_cache.fetch("with").fetch("key"))
+end
+
+%w[tests-portable-parallel-1 tests-portable-parallel-2].each do |name|
+  job = jobs.fetch(name)
+  shard = name.split("-").last
+  run = job.fetch("steps").find { |s| s["name"] == "Run portable parallel shard #{shard}" } or raise "#{name} run step missing"
+  args = execute_step(run, {})
+  raise "#{name} must execute its lane with two workers" unless args[0, 5] == ["fm-test-run.sh", "--lane", "portable-parallel-#{shard}", "--jobs", "2"]
+end
+
+agg = jobs.fetch("tests-timing-aggregate")
+raise "timing aggregate must depend on lint" unless Array(agg["needs"]).include?("lint")
+agg_run = agg.fetch("steps").find { |s| s["name"] == "Warn when a lane exceeds the healthy 20-minute budget" } or raise "budget warn step missing"
+%w[success failure].each do |status|
+  args = execute_step(agg_run, {"needs.status" => status})
+  raise "budget warning must execute with both telemetry inputs" unless args.length == 3 && args[0] == "fm-ci-budget-warn.sh" && args[1].end_with?("/fm-test/fm-test-timing-aggregate.json") && args[2].end_with?("/fm-lint-aggregate")
+end
+raise "budget warn must stay a warning, not a failing gate" if agg_run["continue-on-error"]
+lint_up = lint.fetch("steps").find { |s| s["name"] == "Upload lint telemetry" } or raise "lint telemetry upload missing"
+raise "lint telemetry upload must not fail the lint job when a partition has no files" unless lint_up.dig("with", "if-no-files-found") == "warn"
+raise "lint telemetry download must stay a hard dependency of the aggregate" unless agg.fetch("steps").any? { |s| s["name"] == "Download lint telemetry" }
+
+jobs.each do |name, job|
+  next unless job.is_a?(Hash)
+  raise "#{name} must not set continue-on-error" if job["continue-on-error"]
+  Array(job["steps"]).each do |step|
+    raise "#{name} step must not set continue-on-error" if step.is_a?(Hash) && step["continue-on-error"]
+  end
+end
+RUBY
+  pass "CI keeps the 15-minute packing layout, 30-minute caps, lint cache, and warning-only budget check"
+}
+
 test_ci_matrices_match_executable_partitions
+test_ci_keeps_the_timecap_safeguards
 test_pr_pushes_supersede_within_one_pr
 test_separate_prs_do_not_cancel_each_other
 test_main_pushes_keep_only_the_newest_run

@@ -109,12 +109,12 @@ semver_compatibility() {  # <installed> <floor>
 }
 
 treehouse_compatibility() {
-  local installed=$1 output
-  [ "$installed" != not-installed ] || { printf 'not-installed\n'; return 0; }
-  [ "$installed" != unknown ] || { printf 'unknown\n'; return 0; }
+  local installed=$1 output compatibility
+  compatibility=$(semver_compatibility "$installed" "$FM_TREEHOUSE_MIN")
+  [ "$compatibility" = supported ] || { printf '%s\n' "$compatibility"; return 0; }
   output=$(fm_run_timed "$TIMEOUT" treehouse get --help </dev/null 2>/dev/null) \
     || { printf 'unknown\n'; return 0; }
-  if fm_treehouse_help_declares_lease "$output"; then
+  if fm_treehouse_help_declares_required_flags "$output"; then
     printf 'supported\n'
   else
     printf 'below-minimum\n'
@@ -171,7 +171,7 @@ inventory_row() {  # <tool> <minimum> <pin> <channel-kind> <channel-id>
 
 printf 'tool\tinstalled\tminimum-supported\tavailable-stable\tcompatibility\tfreshness\tintentionally-pinned\trelease-channel\n'
 inventory_row no-mistakes "$FM_NO_MISTAKES_MIN" none github "$FM_NO_MISTAKES_RELEASE_REPO"
-inventory_row treehouse lease-capable "CI=$FM_TREEHOUSE_CI_VERSION" github "$FM_TREEHOUSE_CI_REPO"
+inventory_row treehouse "$FM_TREEHOUSE_MIN" "CI=$FM_TREEHOUSE_CI_VERSION" github "$FM_TREEHOUSE_CI_REPO"
 inventory_row herdr "protocol>=$FM_BACKEND_HERDR_MIN_PROTOCOL" "CI=$FM_HERDR_CI_VERSION" github "$FM_HERDR_CI_REPO"
 inventory_row gh-axi "$FM_GH_AXI_MIN" none npm gh-axi
 inventory_row chrome-devtools-axi present none npm chrome-devtools-axi

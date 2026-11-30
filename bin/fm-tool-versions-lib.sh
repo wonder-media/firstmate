@@ -24,16 +24,17 @@ FM_TASKS_AXI_MIN=0.2.6
 FM_QUOTA_AXI_MIN=0.1.51
 
 FM_NO_MISTAKES_RELEASE_REPO=kunchenguid/no-mistakes
-FM_TREEHOUSE_CI_VERSION=2.0.1
+FM_TREEHOUSE_MIN=3.0.1
+FM_TREEHOUSE_CI_VERSION=3.1.8
 FM_TREEHOUSE_CI_REPO=kunchenguid/treehouse
 FM_HERDR_CI_VERSION=0.7.4
 FM_HERDR_CI_REPO=herdrdev/herdr
 
-# Treehouse compatibility is feature-based rather than semantic: a supported
-# build declares the --lease flag on `treehouse get`. Callers own how they run
-# the probe (bounded or not) and pass its output here.
-fm_treehouse_help_declares_lease() {  # <treehouse get --help output>
-  printf '%s\n' "$1" | grep -Eq '(^|[^[:alnum:]_-])--lease([^[:alnum:]_-]|$)'
+# In addition to the version floor, Treehouse must support durable leases and
+# clone-scoped pools. Callers run the probe and pass its output here.
+fm_treehouse_help_declares_required_flags() {  # <treehouse get --help output>
+  printf '%s\n' "$1" | grep -Eq '(^|[^[:alnum:]_-])--lease([^[:alnum:]_-]|$)' \
+    && printf '%s\n' "$1" | grep -Eq '(^|[^[:alnum:]_-])--root([^[:alnum:]_-]|$)'
 }
 
 # Herdr compatibility is protocol-based. Version freshness alone cannot prove
