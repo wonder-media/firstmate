@@ -22,7 +22,7 @@ if [ "${1:-}" = --version ]; then printf '%s\n' 'gh-axi 0.1.35'; exit 0; fi
 printf '%s\n' "${GH_REPO:-missing}" >> "${FM_FAKE_GITHUB_LOG:?}"
 case "${GH_REPO:-}" in
   kunchenguid/no-mistakes) version=1.64.0 ;;
-  kunchenguid/treehouse) version=2.3.0 ;;
+  kunchenguid/treehouse) version=3.1.9 ;;
   herdrdev/herdr) version=0.8.2 ;;
   *) exit 9 ;;
 esac
@@ -47,8 +47,8 @@ printf '%s\n' 'no-mistakes version v1.31.2'
 SH
   cat > "$fakebin/treehouse" <<'SH'
 #!/usr/bin/env bash
-if [ "${1:-}" = --version ]; then printf '%s\n' 'v2.0.1'; exit 0; fi
-if [ "${1:-} ${2:-}" = 'get --help' ]; then printf '%s\n' 'treehouse get [--lease]'; exit 0; fi
+if [ "${1:-}" = --version ]; then printf '%s\n' 'v3.1.8'; exit 0; fi
+if [ "${1:-} ${2:-}" = 'get --help' ]; then printf '%s\n' 'treehouse get [--lease] [--root]'; exit 0; fi
 exit 9
 SH
   cat > "$fakebin/herdr" <<'SH'
@@ -95,7 +95,7 @@ test_inventory_separates_compatibility_freshness_and_pins() {
     "$ROOT/bin/fm-version-inventory.sh")
 
   assert_row "$out" $'no-mistakes\t1.31.2\t1.46.0\t1.64.0\tbelow-minimum\tupdate-available\tnone\tgithub:kunchenguid/no-mistakes'
-  assert_row "$out" $'treehouse\t2.0.1\tlease-capable\t2.3.0\tsupported\tintentionally-pinned\tCI=2.0.1\tgithub:kunchenguid/treehouse'
+  assert_row "$out" $'treehouse\t3.1.8\t3.0.1\t3.1.9\tsupported\tintentionally-pinned\tCI=3.1.8\tgithub:kunchenguid/treehouse'
   assert_row "$out" $'herdr\t0.7.4\tprotocol>=14\t0.8.2\tunknown (protocol not probed)\tintentionally-pinned\tCI=0.7.4\tgithub:herdrdev/herdr'
   assert_row "$out" $'gh-axi\t0.1.35\t0.1.29\t0.1.35\tsupported\tcurrent-stable\tnone\tnpm:gh-axi'
   assert_row "$out" $'chrome-devtools-axi\t0.1.34\tpresent\t0.1.34\tsupported\tcurrent-stable\tnone\tnpm:chrome-devtools-axi'
@@ -132,7 +132,7 @@ SH
 
   [ "$elapsed" -lt 10 ] || fail "three bounded GitHub requests ran for ${elapsed}s"
   assert_row "$out" $'no-mistakes\t1.31.2\t1.46.0\tunknown/offline\tbelow-minimum\tunknown/offline\tnone\tgithub:kunchenguid/no-mistakes'
-  assert_row "$out" $'treehouse\t2.0.1\tlease-capable\tunknown/offline\tsupported\tunknown/offline\tCI=2.0.1\tgithub:kunchenguid/treehouse'
+  assert_row "$out" $'treehouse\t3.1.8\t3.0.1\tunknown/offline\tsupported\tunknown/offline\tCI=3.1.8\tgithub:kunchenguid/treehouse'
   pass "each release-channel request is hard bounded and degrades to unknown/offline"
 }
 
