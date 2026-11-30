@@ -921,7 +921,7 @@ Timestamps are not used.
 Reviewer names are quoted.
 Review text is not printed.
 With none of these files, the monitor's lines stay the conflict, required-check, and author-action lines above.
-The four files take effect on the next check and are home-local, the same way as `config/pr-health-monitor`.
+These optional files take effect on the next check and are home-local, the same way as `config/pr-health-monitor`.
 A conflict and an author action each wake once per latest commit, and a missing approval is recorded once per latest commit.
 A failing check wakes once per latest commit and check name, so a check that newly fails at an already reported commit wakes once more while an already reported check never repeats.
 A maintainer-gated suite is recorded once per latest commit and workflow name.
@@ -983,7 +983,8 @@ The full behavior contract and command details are owned by [`bin/fm-park.sh`](.
 
 The optional local, gitignored `config/pr-register-scan` presence flag opts this home into recording, without the supervisor, each PR a task reports.
 With the flag present, the watcher's check sweep runs `bin/fm-pr-check.sh scan` before the merge polls.
-The scan reads a ship task's PR only from a ready report: the task's newest crew-declared status line must be a `done:` line that is exactly `PR <url>`, `PR <url> checks green`, or `PR <url> published for review`, so prose around the URL and any later crew line report nothing.
+The scan reads a ship task's PR only from a ready report: a `done:` line that is exactly `PR <url>`, `PR <url> checks green`, or `PR <url> published for review`, with no surrounding prose.
+Any later crew-declared status withdraws that report except for the review waits described below.
 Later `resolved:` and `captain-held:` lines are supervisor bookkeeping and do not withdraw a ready report.
 A later `paused:` line that names only that same PR declares the review wait and does not withdraw it either, while a `paused:` line naming no PR or another PR still does.
 Punctuation around a PR URL in the `paused:` line, such as a trailing comma or period or enclosing brackets or quotes, and a `#fragment` after it are ignored when the scan reads that URL.
@@ -1944,6 +1945,7 @@ The list follows the [Claude account list](#several-claude-accounts-configclaude
 - [`bin/fm-codex-account-quota.sh`](../bin/fm-codex-account-quota.sh) measures each entry by running `quota-axi --provider codex --profile-only` under that entry's `CODEX_HOME`, and the [`quota-array-dispatch`](../.agents/skills/quota-array-dispatch/SKILL.md) procedure chooses the entry at intake.
 - The sign-in check is `codex login status`, run with the same stripped environment, and a signed-out entry refuses.
 - The launch sets `CODEX_HOME` to the chosen entry, or unsets it for `ordinary`, and unsets `CODEX_API_KEY` and `CODEX_ACCESS_TOKEN`, which Codex would otherwise spend instead of the stored login; `OPENAI_API_KEY` is not a Codex login and stays.
+- Model freshness and percentage auto-compaction read the selected account's model cache before launch, including on relaunch; `ordinary` uses `~/.codex` even when the supervisor has another `CODEX_HOME`.
 - Codex has no single-account pin, so a Codex secondmate's own agent ignores the list and launches as it would without it, while `--account` still refuses for every secondmate.
 
 ### Per-secondmate account pins
@@ -2191,7 +2193,7 @@ Firstmate resolves the rule's profile object or array under `AGENTS.md` section 
 **Model freshness**
 
 After dispatch validates the chosen profile, a Codex ship or scout launches with the highest strictly newer listed version in the pinned model's family when one exists.
-The check compares numeric version components for the `sol`, `astra`, `terra`, and `luna` suffixes across the installed Codex bundled list and `models_cache.json` under `${CODEX_HOME:-~/.codex}`.
+The check compares numeric version components for the `sol`, `astra`, `terra`, and `luna` suffixes across the installed Codex bundled list and `models_cache.json` under the effective launch's `${CODEX_HOME:-~/.codex}` (see [Codex account selection](#several-codex-accounts-configcodex-accounts)).
 Mark a captain-selected model with `--keep-model` to keep it and receive an advisory when a newer model is listed.
 Worker replacements check the same sources against the resolved replacement model, honoring `keep_model=1` recorded by that flag and replayed on relaunch.
 A dispatch override changes routing authority only and does not suppress model upgrades.
