@@ -16,7 +16,7 @@
 #      (gitignored) config items - config/crew-dispatch.json,
 #      config/dispatch-never-send, config/council.json, config/crew-harness,
 #      config/crew-autocompact, config/backlog-backend, config/backend,
-#      config/github-app-credentials, config/herdr-project-spaces,
+#      config/github-app-credentials,
 #      config/herdr-presentation-spaces, config/startup-memory-budget,
 #      config/trace-context, config/keep-ai-trailers, and
 #      config/supervision-host-off -
@@ -454,7 +454,6 @@ test_propagate_lib() {
   printf '50%%\n' > "$src/crew-autocompact"
   printf 'manual\n' > "$src/backlog-backend"
   printf 'tmux\n' > "$src/backend"
-  : > "$src/herdr-project-spaces"
   : > "$src/herdr-presentation-spaces"
   : > "$src/trace-context"
   printf 'claude=claudeAgent_claude_proxy\ncodex=codex\n' > "$src/t3code-instances"
@@ -469,7 +468,6 @@ test_propagate_lib() {
   [ "$(cat "$dest/crew-autocompact")" = 50% ] || fail "crew-autocompact not propagated"
   [ "$(cat "$dest/backlog-backend")" = manual ] || fail "backlog-backend not propagated"
   [ "$(cat "$dest/backend")" = tmux ] || fail "backend not propagated"
-  [ -f "$dest/herdr-project-spaces" ] || fail "herdr-project-spaces not propagated"
   [ -f "$dest/herdr-presentation-spaces" ] || fail "herdr-presentation-spaces not propagated"
   [ "$(cat "$dest/t3code-instances")" = "$(printf 'claude=claudeAgent_claude_proxy\ncodex=codex')" ] || fail "t3code-instances not propagated"
   printf 'herdr\n' > "$dest/backend"
@@ -516,7 +514,7 @@ test_propagate_lib() {
   # 4. removing the source mirrors absence downstream (primary-authoritative)
   printf 'herdr\n' > "$dest/backend"
   rm -f "$src/crew-dispatch.json" "$src/council.json" "$src/crew-harness" "$src/crew-autocompact" "$src/backlog-backend" \
-    "$src/backend" "$src/herdr-project-spaces" "$src/herdr-presentation-spaces" "$src/trace-context" "$src/t3code-instances"
+    "$src/backend" "$src/herdr-presentation-spaces" "$src/trace-context" "$src/t3code-instances"
   propagate_inheritable_config "$src" "$dest"
   [ -e "$dest/crew-dispatch.json" ] && fail "dispatch profile absence not mirrored downstream"
   [ -e "$dest/council.json" ] && fail "council.json absence not mirrored downstream"
@@ -524,7 +522,6 @@ test_propagate_lib() {
   [ -e "$dest/crew-autocompact" ] && fail "crew-autocompact absence not mirrored downstream"
   [ -e "$dest/backlog-backend" ] && fail "backlog-backend absence not mirrored downstream"
   [ -e "$dest/backend" ] && fail "backend absence not mirrored downstream"
-  [ -e "$dest/herdr-project-spaces" ] && fail "herdr-project-spaces absence not mirrored downstream"
   [ -e "$dest/herdr-presentation-spaces" ] && fail "herdr-presentation-spaces absence not mirrored downstream"
   [ -e "$dest/trace-context" ] && fail "trace-context absence not mirrored downstream"
   [ -e "$dest/t3code-instances" ] && fail "t3code-instances absence not mirrored downstream"
@@ -1552,7 +1549,7 @@ new_world() {
     [ "$dispatch_ignore" = no ] || printf 'config/crew-dispatch.json\n'
     printf 'config/council.json\n'
     printf 'config/crew-harness\nconfig/secondmate-harness\nconfig/backlog-backend\n'
-    printf 'config/backend\nconfig/herdr-project-spaces\nconfig/herdr-presentation-spaces\nconfig/startup-memory-budget\n'
+    printf 'config/backend\nconfig/herdr-presentation-spaces\nconfig/startup-memory-budget\n'
     printf 'config/claude-permission-mode\nconfig/codex-approval-mode\n'
   } > "$w/main/.gitignore"
   printf 'v1\n' > "$w/main/AGENTS.md"
