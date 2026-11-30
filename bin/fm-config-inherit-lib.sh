@@ -8,9 +8,8 @@
 # spawn on codex too, primary config/backlog-backend=manual makes that home
 # hand-edit backlog files too, primary config/backend pins that home's local
 # runtime-backend default for future spawns, config/github-app-credentials
-# points at the external App credential record without copying credentials,
-# config/herdr-project-spaces retains the fork project grouping, and primary
-# config/startup-memory-budget
+# points at the external App credential record without copying credentials, and
+# primary config/startup-memory-budget
 # bounds that home's startup-memory curation, primary config/firstmate-role
 # carries the primary's resolved firstmate-repository role with a
 # proof-of-state receipt (so a secondmate inherits only what the primary
@@ -96,7 +95,7 @@ FM_SHARED_CAPTAIN_MODE="444"
 # The declared inheritable set (space-separated, config-dir-relative item paths).
 # Extend here to inherit more of the primary's local config; override via the
 # environment only in tests. Items must not contain whitespace.
-FM_INHERITABLE_CONFIG="${FM_INHERITABLE_CONFIG:-crew-dispatch.json dispatch-never-send council.json crew-harness crew-autocompact backlog-backend backend github-app-credentials herdr-project-spaces herdr-presentation-spaces herdr-project-groups startup-memory-budget trace-context launch-env-allowlist claude-permission-mode codex-approval-mode lavish-axi-host t3code-instances keep-ai-trailers supervision-host-off firstmate-role}"
+FM_INHERITABLE_CONFIG="${FM_INHERITABLE_CONFIG:-crew-dispatch.json dispatch-never-send council.json crew-harness crew-autocompact backlog-backend backend github-app-credentials herdr-presentation-spaces herdr-project-groups startup-memory-budget trace-context launch-env-allowlist claude-permission-mode codex-approval-mode lavish-axi-host t3code-instances keep-ai-trailers supervision-host-off firstmate-role}"
 
 # firstmate-role additionally carries a proof-of-state receipt: a scoped role
 # grant (or its recorded absence) authorizes a secondmate home only while

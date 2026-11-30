@@ -1037,10 +1037,10 @@ printf 'alpha\n' > "$SECOND_HOME_A/.fm-secondmate-home"
 printf 'bravo\n' > "$SECOND_HOME_B/.fm-secondmate-home"
 touch "$SECOND_HOME_A/state/.last-watcher-beat" "$SECOND_HOME_B/state/.last-watcher-beat"
 # Ensure the secondmate homes look like gitignored firstmate homes so inheritance
-# may write the inherited Herdr layout settings.
+# may write config/herdr-presentation-spaces.
 git -C "$SECOND_HOME_A" init -q
 git -C "$SECOND_HOME_B" init -q
-printf 'config/herdr-project-spaces\nconfig/herdr-presentation-spaces\nconfig/crew-harness\nconfig/crew-dispatch.json\nconfig/backlog-backend\nconfig/backend\nconfig/startup-memory-budget\n' \
+printf 'config/herdr-presentation-spaces\nconfig/crew-harness\nconfig/crew-dispatch.json\nconfig/backlog-backend\nconfig/backend\nconfig/startup-memory-budget\n' \
   > "$SECOND_HOME_A/.gitignore"
 cp "$SECOND_HOME_A/.gitignore" "$SECOND_HOME_B/.gitignore"
 git -C "$SECOND_HOME_A" add .gitignore
@@ -1321,8 +1321,8 @@ for RESTART_ID in fm-hibit-resume-r1 wheelhouse-healing-r1; do
 done
 pass "real Herdr lab: Hi Bit and Wheelhouse-style same-identity restarts reclaim one nested space with exact focus and idempotence"
 
-# A pending journal keeps its duplicate-agent recovery guard when the home has
-# since opted into project grouping and turned presentation explicitly off:
+# A pending journal keeps its duplicate-agent recovery guard when the home
+# explicitly disables presentation:
 # a live journal-bound endpoint refuses duplicate launch, and a safely
 # agent-free one proceeds through the existing exact recovery contract.
 GUARD_OFF_ID=guard-off-r1
@@ -1337,7 +1337,6 @@ GUARD_OFF_OLD_PANE=$(grep '^herdr_pane_id=' "$GUARD_OFF_META" | cut -d= -f2-)
 GUARD_OFF_JOURNAL="$HOME_DIR/state/$GUARD_OFF_ID.herdr-presentation"
 [ -f "$GUARD_OFF_JOURNAL" ] || fail "presentation-off guard fixture published no journal"
 printf 'off\n' > "$HOME_DIR/config/herdr-presentation-spaces"
-: > "$HOME_DIR/config/herdr-project-spaces"
 # The fixture pane runs a plain sleep, which reads positively agent-free, so
 # register a live agent on the exact journal-bound pane to model the
 # crashed-spawn-with-live-worker case the guard must refuse.
@@ -1345,7 +1344,7 @@ lab pane report-agent "$GUARD_OFF_OLD_PANE" --source fm-projection-e2e --agent t
   || fail "could not register the live-agent fixture on the journal-bound pane"
 GUARD_OFF_START=$(log_line_count)
 if spawn_task "$GUARD_OFF_ID" "$HOME_DIR" "$RECOVERY_PROJECT_DIR" > "$TMP_ROOT/guard-off-live.out" 2> "$TMP_ROOT/guard-off-live.err"; then
-  fail "a live journal-bound endpoint admitted a duplicate launch under presentation-off grouping"
+  fail "a live journal-bound endpoint admitted a duplicate launch while presentation is off"
 fi
 grep -F "refusing duplicate launch" "$TMP_ROOT/guard-off-live.err" >/dev/null 2>&1 \
   || fail "presentation-off refusal did not come from the journal recovery guard: $(cat "$TMP_ROOT/guard-off-live.err")"
@@ -1359,7 +1358,7 @@ PATH="$HERDR_ORIGINAL_PATH" "$HERDR_LAB_HELPER" stop "$HERDR_LAB_SESSION" >/dev/
 PATH="$HERDR_ORIGINAL_PATH" "$HERDR_LAB_HELPER" provision "$HERDR_LAB_SESSION" \
   || fail "could not reprovision the isolated session for the presentation-off guard"
 spawn_task "$GUARD_OFF_ID" "$HOME_DIR" "$RECOVERY_PROJECT_DIR" > "$TMP_ROOT/guard-off-husk.out" 2> "$TMP_ROOT/guard-off-husk.err" \
-  || fail "agent-free journal recovery failed under presentation-off grouping: $(cat "$TMP_ROOT/guard-off-husk.err")"
+  || fail "agent-free journal recovery failed while presentation is off: $(cat "$TMP_ROOT/guard-off-husk.err")"
 GUARD_OFF_NEW_WT=$(remember_meta_worktree "$GUARD_OFF_META")
 GUARD_OFF_NEW_PANE=$(grep '^herdr_pane_id=' "$GUARD_OFF_META" | cut -d= -f2-)
 [ "$(grep '^herdr_workspace_id=' "$GUARD_OFF_META" | cut -d= -f2-)" = "$GUARD_OFF_WSID" ] \
@@ -1372,52 +1371,10 @@ teardown_task "$GUARD_OFF_ID" "$HOME_DIR" > "$TMP_ROOT/guard-off-teardown.out" 2
   || fail "presentation-off recovery teardown failed: $(cat "$TMP_ROOT/guard-off-teardown.err")"
 [ ! -e "$GUARD_OFF_JOURNAL" ] \
   || fail "presentation-off reclaimed teardown did not retire its journal"
-rm -f "$HOME_DIR/config/herdr-project-spaces"
 : > "$HOME_DIR/config/herdr-presentation-spaces"
 "$REAL_TREEHOUSE" return --force "$GUARD_OFF_OLD_WT" >/dev/null 2>&1 || true
 "$REAL_TREEHOUSE" return --force "$GUARD_OFF_NEW_WT" >/dev/null 2>&1 || true
-pass "real Herdr lab: a pending journal runs the recovery guard under presentation-off project grouping - live refuses, agent-free reclaims exactly"
-
-# Project grouping wins over presentation for fresh project-resolvable spawns:
-# with presentation left on (empty file) and project spaces opted in, two fresh
-# tasks for one project skip the disposable projection, publish no journal, and
-# land as ordinary task tabs in one exact-id-bound project-labeled workspace.
-: > "$HOME_DIR/config/herdr-project-spaces"
-GROUP_START=$(log_line_count)
-for GROUP_ID in group-fresh-a group-fresh-b; do
-  mkdir -p "$HOME_DIR/data/$GROUP_ID"
-  write_ship_brief "$HOME_DIR" "$GROUP_ID" 'Project grouping precedence fixture.'
-  spawn_task "$GROUP_ID" "$HOME_DIR" "$RECOVERY_PROJECT_DIR" > "$TMP_ROOT/$GROUP_ID.out" 2> "$TMP_ROOT/$GROUP_ID.err" \
-    || fail "project-grouped spawn $GROUP_ID failed: $(cat "$TMP_ROOT/$GROUP_ID.err")"
-  [ ! -e "$HOME_DIR/state/$GROUP_ID.herdr-presentation" ] \
-    || fail "project grouping still published a presentation journal for $GROUP_ID"
-done
-[ -z "$(projection_labels_from_log "$GROUP_START")" ] \
-  || fail "project grouping created a disposable presentation workspace anyway"
-GROUP_WS_A=$(grep '^herdr_workspace_id=' "$HOME_DIR/state/group-fresh-a.meta" | cut -d= -f2-)
-GROUP_WS_B=$(grep '^herdr_workspace_id=' "$HOME_DIR/state/group-fresh-b.meta" | cut -d= -f2-)
-[ -n "$GROUP_WS_A" ] || fail "grouped spawn A recorded no workspace id"
-[ "$GROUP_WS_A" = "$GROUP_WS_B" ] \
-  || fail "two grouped tasks did not share one exact project workspace: $GROUP_WS_A vs $GROUP_WS_B"
-GROUP_PROJECT_NAME=$(basename "$RECOVERY_PROJECT_DIR")
-[ "$(lab workspace get "$GROUP_WS_A" | jq -r '.result.workspace.label')" = "$GROUP_PROJECT_NAME" ] \
-  || fail "the project workspace label is not the registered project name"
-GROUP_TABS=$(lab tab list --workspace "$GROUP_WS_A" | jq -r '[.result.tabs[].label] | sort | join(",")')
-[ "$GROUP_TABS" = "fm-group-fresh-a,fm-group-fresh-b" ] \
-  || fail "the project workspace does not hold exactly the two ordinary task tabs: $GROUP_TABS"
-GROUP_BINDING=$(find "$HOME_DIR/state" -name ".herdr-project-space-$GROUP_PROJECT_NAME-*" -type f)
-[ "$(printf '%s\n' "$GROUP_BINDING" | grep -c .)" = 1 ] \
-  || fail "expected exactly one durable project-space binding: $GROUP_BINDING"
-[ "$(sed -n 's/^workspace_id=//p' "$GROUP_BINDING")" = "$GROUP_WS_A" ] \
-  || fail "the durable binding does not carry the exact bound workspace id"
-for GROUP_ID in group-fresh-a group-fresh-b; do
-  GROUP_WT=$(remember_meta_worktree "$HOME_DIR/state/$GROUP_ID.meta")
-  teardown_task "$GROUP_ID" "$HOME_DIR" > "$TMP_ROOT/$GROUP_ID.teardown.out" 2> "$TMP_ROOT/$GROUP_ID.teardown.err" \
-    || fail "grouped task $GROUP_ID teardown failed: $(cat "$TMP_ROOT/$GROUP_ID.teardown.err")"
-  "$REAL_TREEHOUSE" return --force "$GROUP_WT" >/dev/null 2>&1 || true
-done
-rm -f "$HOME_DIR/config/herdr-project-spaces"
-pass "real Herdr lab: fresh grouped spawns share one exact project workspace and skip the presentation projection"
+pass "real Herdr lab: a pending journal runs the recovery guard with presentation off - live refuses, agent-free reclaims exactly"
 
 # A secondmate child binds and reclaims only inside its own home and parent.
 CROSS_RESTART_ID=wheel-child-resume
