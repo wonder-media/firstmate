@@ -1599,7 +1599,6 @@ The verified adapter evidence - each harness's busy-state source, interrupt and 
 Direct secondmate coordinator state is supported for Claude, OpenCode, Pi, and pi-signed on backends with verified agent-state reads (`bin/fm-control-lib.sh` owns that set).
 `bin/fm-crew-state.sh` owns the proof and state mapping; `bin/fm-control-lib.sh` owns installation and retirement of lifecycle wiring.
 Claude's lifecycle hooks use a per-task settings file passed by the launch command, preserving the secondmate home's settings byte for byte.
-Retirement also prunes Firstmate hooks left in home-local settings by older launches without removing captain-owned entries.
 
 The executable interrupt and exit mechanics live in [`bin/fm-control-lib.sh`](../bin/fm-control-lib.sh), and [`docs/agent-control.md`](agent-control.md) owns their lifecycle-control architecture.
 Launch mechanics, including the verified command templates, live in [`bin/fm-spawn.sh`](../bin/fm-spawn.sh).

@@ -6727,9 +6727,7 @@ fi
 # cannot be proved, while using upstream's per-task lifecycle files elsewhere.
 if [ "$KIND" = secondmate ] && ! fm_control_backend_state_verified "$BACKEND"; then
   WIRING_HARNESS=
-  retire_rc=0
-  fm_control_secondmate_lifecycle_retire "$WT" "$STATE_REAL" "$ID" || retire_rc=$?
-  [ "$retire_rc" -eq 0 ] || echo "warning: could not fully retire previous secondmate lifecycle wiring for $ID (code $retire_rc); captain-owned settings were preserved" >&2
+  fm_control_secondmate_lifecycle_retire "$WT" "$STATE_REAL" "$ID" || true
 fi
 claude_session_keys='"feedbackDrafts":"off"'
 [ "$KEEP_AI_TRAILERS" = 1 ] || claude_session_keys='"feedbackDrafts":"off","attribution":{"commit":"","pr":"","sessionUrl":false}'

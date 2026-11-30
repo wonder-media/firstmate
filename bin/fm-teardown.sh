@@ -3007,17 +3007,6 @@ EOF
   printf '%s\n' "$abs_home_path"
 }
 
-retire_secondmate_lifecycle_wiring() {  # <home> <state-dir> <task-id>
-  local rc=0
-  fm_control_secondmate_lifecycle_retire "$1" "$2" "$3" || rc=$?
-  case "$rc" in
-  0) return 0 ;;
-  2) echo "warning: firstmate lifecycle hooks in $1/.claude/settings.local.json could not be checked while retiring $3: jq is unavailable, or the file is not one JSON object firstmate can parse; the file is left untouched" >&2 ;;
-  3) echo "warning: firstmate could not remove its own lifecycle artifact $FM_CONTROL_RETIRE_FAILED_PATH while retiring $3; remove it by hand, or a re-leased home will keep signalling for a retired task" >&2 ;;
-  *) echo "warning: firstmate lifecycle hooks are still in $1/.claude/settings.local.json after retiring $3; remove them by hand, or a re-leased home will keep signalling for a retired task" >&2 ;;
-  esac
-}
-
 # t3code_secondmate_home_shutdown_barrier: T3 detaches a provider session as a
 # separate effect after its thread's archive reads back, so the secondmate's
 # Claude or Codex process, and anything it started, can still be running in
@@ -3662,7 +3651,7 @@ cleanup_firstmate_home_children() {
       [ -n "$child_home" ] || child_home=$child_wt
       if [ -n "$child_home" ] && [ -d "$child_home" ]; then
         cleanup_firstmate_home_children "$child_home" "$archive_parent/children/$child_id" || return $?
-        retire_secondmate_lifecycle_wiring "$child_home" "$sub_state" "$child_id"
+        fm_control_secondmate_lifecycle_retire "$child_home" "$sub_state" "$child_id" || true
         remove_firstmate_home "$child_home" "child firstmate home" "$child_id" "$child_backend" || return $?
       fi
     elif [ "$child_backend" = orca ]; then
@@ -4216,7 +4205,7 @@ fi
 teardown_export_records "$STATE" "$ID" || exit 1
 if [ "$KIND" = secondmate ]; then
   [ -n "$HOME_PATH" ] || HOME_PATH=$WT
-  retire_secondmate_lifecycle_wiring "$HOME_PATH" "$STATE" "$ID"
+  fm_control_secondmate_lifecycle_retire "$HOME_PATH" "$STATE" "$ID" || true
   handoff_wake_retire_stage \
     || { echo "error: receiver wake cleanup could not be staged; preserving the secondmate home and route" >&2; exit 1; }
   pending_replies_recovery_validate recheck \
