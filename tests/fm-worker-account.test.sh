@@ -72,6 +72,10 @@ esac
 SH
   cat > "$fakebin/codex" <<SH
 #!/usr/bin/env bash
+if [ "\$*" = 'debug models --bundled' ]; then
+  printf '%s\n' '{"models":[]}'
+  exit 0
+fi
 if [ "\${1:-}" = login ] && [ "\${2:-}" = status ]; then
   printf '%s\n' "\${CODEX_HOME-unset}" >> '$dir/codex-checks'
   [ -f "\${CODEX_HOME:-\$HOME/.codex}/auth.json" ]
@@ -679,7 +683,11 @@ test_codex_account_list_launches_the_named_entry() {
   signed_in_codex_home "$CASE/first"
   signed_in_codex_home "$CASE/second"
   declare_codex_accounts "$CASE/first" "$CASE/second"
-  out=$(spawn_ship "$id" --account "$CASE/second"); rc=$?
+  printf '50%%\n' > "$HOME_DIR/config/crew-autocompact"
+  jq -n '{fetched_at:(now | todateiso8601), models:[{slug:"gpt-6.2-sol",visibility:"list",context_window:200000,effective_context_window_percent:80}]}' > "$CASE/second/models_cache.json"
+  out=$(spawn_ship "$id" --account "$CASE/second" --model gpt-6.1-sol); rc=$?
+  assert_contains "$(cat "$CASE/launch.log")" "model_auto_compact_token_limit=80000" "compaction must use the selected account cache"
+  assert_grep 'model=gpt-6.2-sol' "$HOME_DIR/state/$id.meta" "freshness must use the selected account cache"
   expect_code 0 "$rc" "a Codex spawn naming a declared, signed-in account should succeed: $out"
   assert_contains "$out" "account=$CASE/second" "the spawn line should name the chosen account"
   assert_grep "account=$CASE/second" "$HOME_DIR/state/$id.meta" "the task record should carry the chosen account"
@@ -694,7 +702,10 @@ test_codex_account_list_launches_the_named_entry() {
   signed_in_codex_home "$HOME_DIR/user-home/.codex"
   declare_codex_accounts ordinary "$CASE/first"
   : > "$CASE/codex-checks"
-  out=$(spawn_ship "$id-ordinary" --account ordinary); rc=$?
+  cp "$CASE/second/models_cache.json" "$HOME_DIR/user-home/.codex/models_cache.json"
+  out=$(CODEX_HOME="$CASE/first" spawn_ship "$id-ordinary" --account ordinary --model gpt-6.1-sol); rc=$?
+  assert_contains "$(cat "$CASE/launch.log")" "model_auto_compact_token_limit=80000" "ordinary compaction must ignore the ambient account"
+  assert_grep 'model=gpt-6.2-sol' "$HOME_DIR/state/$id-ordinary.meta" "ordinary freshness must ignore the ambient account"
   expect_code 0 "$rc" "the ordinary Codex entry should launch: $out"
   assert_contains "$out" "account=ordinary" "the spawn line should name the ordinary account"
   [ "$(cat "$CASE/codex-checks")" = unset ] \

@@ -1154,13 +1154,6 @@ resolve_relaunch_profile() {
   else
     TARGET_MODEL=default
   fi
-  if [ "$KIND" != secondmate ] && [ "$TARGET_HARNESS" = codex ]; then
-    local freshness_mode=upgrade
-    TARGET_DISPATCH_OVERRIDE=$(fm_meta_get "$META" dispatch_override)
-    [ "$(fm_meta_get "$META" keep_model)" != 1 ] || KEEP_MODEL=1
-    [ "$KEEP_MODEL" = 0 ] || freshness_mode=advisory
-    TARGET_MODEL=$("$SCRIPT_DIR/fm-model-freshness.sh" "$TARGET_HARNESS" "$TARGET_MODEL" --launch "$ID" "$freshness_mode")
-  fi
   if [ "$EFFORT_SET" = 1 ]; then
     TARGET_EFFORT=$NEW_EFFORT
   elif [ "$HARNESS_SET" = 0 ] && [ -n "$CONFIG_HARNESS" ]; then
@@ -1201,8 +1194,22 @@ resolve_relaunch_profile() {
   [ "$KIND" != secondmate ] || account_mate=$ID
   TARGET_ACCOUNT=$(fm_worker_account_relaunch_request "$TARGET_HARNESS" "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" \
     "$PRIOR_HARNESS" "$(fm_meta_get "$META" account)" "$NEW_ACCOUNT" "$account_mate") || return 1
-  fm_worker_account_select "$TARGET_HARNESS" "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" \
-    "$account_model" "$TARGET_HARNESS" "" "$account_mate" "$TARGET_ACCOUNT" >/dev/null || return 1
+  local account_selection account_root
+  account_selection=$(fm_worker_account_select "$TARGET_HARNESS" "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" \
+    "$account_model" "$TARGET_HARNESS" "" "$account_mate" "$TARGET_ACCOUNT") || return 1
+  account_root=${account_selection#*$'\t'}
+  account_root=${account_root%%$'\t'*}
+  if [ "$KIND" != secondmate ] && [ "$TARGET_HARNESS" = codex ]; then
+    local freshness_mode=upgrade
+    TARGET_DISPATCH_OVERRIDE=$(fm_meta_get "$META" dispatch_override)
+    [ "$(fm_meta_get "$META" keep_model)" != 1 ] || KEEP_MODEL=1
+    [ "$KEEP_MODEL" = 0 ] || freshness_mode=advisory
+    TARGET_MODEL=$(
+      if [ -n "$account_selection" ]; then
+        if [ -n "$account_root" ]; then export CODEX_HOME=$account_root; else unset CODEX_HOME; fi
+      fi
+      "$SCRIPT_DIR/fm-model-freshness.sh" "$TARGET_HARNESS" "$TARGET_MODEL" --launch "$ID" "$freshness_mode")
+  fi
   fm_omp_profile_select "$TARGET_HARNESS" "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}" \
     "$account_mate" >/dev/null || return 1
   # Likewise polytoken's launch profile and wiring refusals

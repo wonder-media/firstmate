@@ -724,7 +724,7 @@ RUBY
 }
 
 test_ci_keeps_the_timecap_safeguards() {
-  ruby -ryaml - "$CI_WORKFLOW" <<'RUBY' || fail "CI timecap safeguards"
+  FM_CI_EXPRESSION="$EXPRESSION_RUBY" ruby -ryaml -ropen3 -rtmpdir -rfileutils -rdigest - "$CI_WORKFLOW" <<'RUBY' || fail "CI timecap safeguards"
 doc = YAML.load_file(ARGV[0])
 jobs = doc.fetch("jobs")
 lint = jobs.fetch("lint")
@@ -734,15 +734,60 @@ steps = lint.fetch("steps")
 raise "lint must cache pinned tools" unless steps.any? { |s| s["uses"].to_s.start_with?("actions/cache@") }
 cache = steps.find { |s| s["uses"].to_s.start_with?("actions/cache@") } or raise "lint cache step missing"
 key = cache.dig("with", "key").to_s
-installer_hash = "hashFiles('bin/fm-install-shellcheck.sh', 'bin/fm-install-actionlint.sh')"
-raise "lint tool cache key must hash the installer scripts" unless key.include?(installer_hash)
-raise "lint tool cache key must include runner.os and runner.arch" unless key.include?("runner.os") && key.include?("runner.arch")
-raise "lint tool cache key must not hardcode checksums" if key.match?(/[0-9a-f]{64}/)
+eval(ENV.fetch("FM_CI_EXPRESSION"))
+def render(text, context, files = {})
+  text.gsub(/\$\{\{(.*?)\}\}/m) do
+    expression = Regexp.last_match(1).strip
+    if expression.start_with?("hashFiles(")
+      args = expression.delete_prefix("hashFiles(").delete_suffix(")").split(",").map do |arg|
+        Expression.evaluate(arg.strip, context)
+      end
+      Digest::SHA256.hexdigest(args.map { |path| files.fetch(path) }.join)
+    else
+      Expression.evaluate(expression, context).to_s
+    end
+  end
+end
+
+def check_cache(key)
+  context = {"runner.os" => "Linux", "runner.arch" => "X64"}
+  files = {"bin/fm-install-shellcheck.sh" => "shellcheck-v1", "bin/fm-install-actionlint.sh" => "actionlint-v1"}
+  baseline = render(key, context, files)
+  {"runner.os" => "macOS", "runner.arch" => "ARM64"}.each do |axis, value|
+    raise "cache ignores #{axis}" if render(key, context.merge(axis => value), files) == baseline
+  end
+  files.each_key do |path|
+    raise "cache ignores #{path}" if render(key, context, files.merge(path => "new installer")) == baseline
+  end
+end
+
+def execute_step(step, context)
+  Dir.mktmpdir("fm-ci-command") do |dir|
+    FileUtils.mkdir_p("#{dir}/bin")
+    %w[fm-lint.sh fm-test-run.sh fm-ci-budget-warn.sh].each do |command|
+      path = "#{dir}/bin/#{command}"
+      File.write(path, "#!/usr/bin/env bash\nprintf '%s\\0' \"#{command}\" \"$@\" >> \"$FM_COMMAND_LOG\"\n")
+      File.chmod(0755, path)
+    end
+    log = "#{dir}/calls"
+    env = {"RUNNER_TEMP" => dir, "FM_COMMAND_LOG" => log}
+    step.fetch("env", {}).each { |key, value| env[key] = render(value.to_s, context) }
+    raise "step condition prevents execution" unless Expression.condition(step["if"], context)
+    output, status = Open3.capture2e(env, "bash", "-c", render(step.fetch("run"), context), chdir: dir)
+    raise "workflow command failed: #{output}" unless status.success?
+    File.exist?(log) ? File.binread(log).split("\0") : []
+  end
+end
+check_cache(key)
 raise "lint checkout must fetch full history for --changed" unless steps.any? { |s|
   s["uses"].to_s.include?("actions/checkout@") && s.dig("with", "fetch-depth") == 0
 }
 lint_run = steps.find { |s| s["name"] == "Lint canonical partition" } or raise "lint step missing"
-raise "PR lint must pass --changed" unless lint_run.fetch("run").include?("--changed")
+%w[pull_request push].each do |event|
+  args = execute_step(lint_run, {"github.event_name" => event, "matrix.partition" => 2, "strategy.job-total" => 4})
+  raise "lint partition was not executed" unless args[0, 3] == ["fm-lint.sh", "--partition", "2of4"]
+  raise "incorrect changed-file lint scope for #{event}" unless args.include?("--changed") == (event == "pull_request")
+end
 raise "lint must keep FM_LINT_JOBS=1" unless lint_run.dig("env", "FM_LINT_JOBS") == "1"
 
 serial = jobs.fetch("tests-portable-serial")
@@ -755,18 +800,24 @@ raise "serial timeout-minutes must stay 30" unless serial.fetch("timeout-minutes
   tool_cache = job_steps.find { |s|
     s["uses"].to_s.start_with?("actions/cache@") && s.dig("with", "path").to_s.include?("fm-ci-tools")
   } or raise "#{name} must cache pinned tools"
-  raise "#{name} tool cache key must hash the installer scripts" unless tool_cache.dig("with", "key").to_s.include?(installer_hash)
+  check_cache(tool_cache.fetch("with").fetch("key"))
 end
 
 %w[tests-portable-parallel-1 tests-portable-parallel-2].each do |name|
   job = jobs.fetch(name)
-  run = job.fetch("steps").find { |s| s["run"].to_s.include?("fm-test-run.sh --lane") } or raise "#{name} run step missing"
-  raise "#{name} must run with --jobs 2" unless run.fetch("run").include?("--jobs 2")
+  shard = name.split("-").last
+  run = job.fetch("steps").find { |s| s["name"] == "Run portable parallel shard #{shard}" } or raise "#{name} run step missing"
+  args = execute_step(run, {})
+  raise "#{name} must execute its lane with two workers" unless args[0, 5] == ["fm-test-run.sh", "--lane", "portable-parallel-#{shard}", "--jobs", "2"]
 end
 
 agg = jobs.fetch("tests-timing-aggregate")
 raise "timing aggregate must depend on lint" unless Array(agg["needs"]).include?("lint")
-agg_run = agg.fetch("steps").find { |s| s["run"].to_s.include?("fm-ci-budget-warn.sh") } or raise "budget warn step missing"
+agg_run = agg.fetch("steps").find { |s| s["name"] == "Warn when a lane exceeds the healthy 20-minute budget" } or raise "budget warn step missing"
+%w[success failure].each do |status|
+  args = execute_step(agg_run, {"needs.status" => status})
+  raise "budget warning must execute with both telemetry inputs" unless args.length == 3 && args[0] == "fm-ci-budget-warn.sh" && args[1].end_with?("/fm-test/fm-test-timing-aggregate.json") && args[2].end_with?("/fm-lint-aggregate")
+end
 raise "budget warn must stay a warning, not a failing gate" if agg_run["continue-on-error"]
 lint_up = lint.fetch("steps").find { |s| s["name"] == "Upload lint telemetry" } or raise "lint telemetry upload missing"
 raise "lint telemetry upload must not fail the lint job when a partition has no files" unless lint_up.dig("with", "if-no-files-found") == "warn"

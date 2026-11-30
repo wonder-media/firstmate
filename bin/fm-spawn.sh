@@ -3340,11 +3340,6 @@ fi
 if [ "$RELAUNCH" = 1 ] && [ "$(fm_meta_get "$RELAUNCH_META" keep_model)" = 1 ]; then
   KEEP_MODEL=1
 fi
-if [ "$KIND" != secondmate ] && [ "$HARNESS" = codex ] && [ -n "$MODEL" ] && [ "$SPAWN_CONTROL_PARENT" = 0 ]; then
-  freshness_mode=upgrade
-  [ "$KEEP_MODEL" = 0 ] || freshness_mode=advisory
-  MODEL=$("$SCRIPT_DIR/fm-model-freshness.sh" "$HARNESS" "$MODEL" --launch "$ID" "$freshness_mode")
-fi
 
 # muse, gemini, devin, commandcode, polytoken, cortex, and kiro are verified as CREWMATE/SCOUT adapters only. A secondmate is
 # a firstmate instance, so it needs a primary supervision protocol.
@@ -3639,6 +3634,16 @@ if [ -n "$WORKER_ACCOUNT" ] && [ "$HARNESS" = claude ]; then
   else
     unset CLAUDE_CONFIG_DIR
   fi
+fi
+
+if [ "$KIND" != secondmate ] && [ "$HARNESS" = codex ] && [ -n "$MODEL" ] && [ "$SPAWN_CONTROL_PARENT" = 0 ]; then
+  freshness_mode=upgrade
+  [ "$KEEP_MODEL" = 0 ] || freshness_mode=advisory
+  MODEL=$(
+    if [ -n "$WORKER_ACCOUNT" ]; then
+      if [ -n "$WORKER_ACCOUNT_ROOT" ]; then export CODEX_HOME=$WORKER_ACCOUNT_ROOT; else unset CODEX_HOME; fi
+    fi
+    "$SCRIPT_DIR/fm-model-freshness.sh" "$HARNESS" "$MODEL" --launch "$ID" "$freshness_mode")
 fi
 
 secondmate_registry_value() {
@@ -3994,6 +3999,9 @@ codex_percent_autocompact_tokens() {
     return 1
   fi
   codex_home=${CODEX_HOME:-${HOME:-}/.codex}
+  if [ -n "$WORKER_ACCOUNT" ]; then
+    codex_home=${WORKER_ACCOUNT_ROOT:-${HOME:-}/.codex}
+  fi
   cache="$codex_home/models_cache.json"
   if [ ! -r "$cache" ] || ! command -v jq >/dev/null 2>&1; then
     echo "warning: config/crew-autocompact=$percent% cannot resolve Codex model '$model' because '$cache' is unreadable or jq is unavailable; launching without an auto-compaction override" >&2
