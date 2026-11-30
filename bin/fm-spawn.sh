@@ -3640,10 +3640,15 @@ if [ "$KIND" != secondmate ] && [ "$HARNESS" = codex ] && [ -n "$MODEL" ] && [ "
   freshness_mode=upgrade
   [ "$KEEP_MODEL" = 0 ] || freshness_mode=advisory
   MODEL=$(
+    freshness_env=(env)
     if [ -n "$WORKER_ACCOUNT" ]; then
-      if [ -n "$WORKER_ACCOUNT_ROOT" ]; then export CODEX_HOME=$WORKER_ACCOUNT_ROOT; else unset CODEX_HOME; fi
+      if [ -n "$WORKER_ACCOUNT_ROOT" ]; then
+        freshness_env+=("CODEX_HOME=$WORKER_ACCOUNT_ROOT")
+      else
+        freshness_env+=(-u CODEX_HOME)
+      fi
     fi
-    "$SCRIPT_DIR/fm-model-freshness.sh" "$HARNESS" "$MODEL" --launch "$ID" "$freshness_mode")
+    "${freshness_env[@]}" "$SCRIPT_DIR/fm-model-freshness.sh" "$HARNESS" "$MODEL" --launch "$ID" "$freshness_mode")
 fi
 
 secondmate_registry_value() {
