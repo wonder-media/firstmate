@@ -169,6 +169,10 @@ Existing task operations use recorded endpoint ids and do not move a live task w
 The per-home workspace is reused while it has task tabs.
 Closing its last tab can remove the workspace, and the next spawn recreates it.
 
+The former `config/herdr-project-spaces` setting and `state/.herdr-project-space-*` bindings are no longer read, and the setting is no longer inherited into secondmate homes.
+Leaving those files in place does not change placement; existing task metadata still identifies its recorded endpoints.
+For project-based display grouping, use [Project groups](#project-groups).
+
 ## Presentation spaces
 
 Each new crewmate or scout is placed in a disposable one-task workspace by default, on Herdr 0.8.0 and newer.
