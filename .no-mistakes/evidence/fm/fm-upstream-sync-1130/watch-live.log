@@ -1,0 +1,6 @@
+due-local
+watcher_exit= 0
+check: captain hold due-local recheck due 2026-11-28
+ 
+1796012973	1	check	captain-hold-due:due-local:2026-11-28	check: captain hold due-local recheck due 2026-11-28
+

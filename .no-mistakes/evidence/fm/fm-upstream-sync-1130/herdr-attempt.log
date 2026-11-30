@@ -1,0 +1,2 @@
+fm-herdr-lab: fleet-state tripwire requires exactly one running default session
+prepare_exit=1

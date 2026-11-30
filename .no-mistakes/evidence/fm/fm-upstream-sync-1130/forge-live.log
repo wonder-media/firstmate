@@ -1,0 +1,5 @@
+expected_identity= app exit= 0 output= {"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"APPROVED","state":"MERGED","statusCheckRollup":null} stderr= 
+requests= [{'request': 'POST /graphql HTTP/1.1', 'identity': 'app'}]
+expected_identity= ambient exit= 0 output= {"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"APPROVED","state":"MERGED","statusCheckRollup":null} stderr= 
+requests= [{'request': 'POST /graphql HTTP/1.1', 'identity': 'app'}, {'request': 'POST /graphql HTTP/1.1', 'identity': 'ambient'}]
+Real gh snapshot used cached App identity when opted in, and ambient identity only without the preference. Local Unix-socket forge emulator; synthetic tokens; no GitHub contacted.

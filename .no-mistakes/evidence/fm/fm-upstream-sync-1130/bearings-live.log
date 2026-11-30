@@ -1,0 +1,12 @@
+full-gate
+true
+{
+  "id": "full-gate",
+  "title": "A long deployment decision title that must remain complete i…",
+  "blocked_by": "-",
+  "reason": "until 2099-01-01: Preserve every word of…",
+  "owner": "(main)",
+  "filed": "2026-11-29",
+  "title_full": "A long deployment decision title that must remain complete in the visual review board despite compact chat limits",
+  "reason_full": "until 2099-01-01: Preserve every word of this deployment reason, including the final acceptance marker FULL_REASON_END, so the reviewer can make an informed decision"
+}

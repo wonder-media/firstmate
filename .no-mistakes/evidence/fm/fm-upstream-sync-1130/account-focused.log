@@ -1,0 +1,3 @@
+ok - without config/codex-accounts a Codex launch and its record are unchanged
+ok - a declared Codex account named with --account is checked, launched on its CODEX_HOME, and recorded
+ok - a Codex list refuses a missing, undeclared, newline, signed-out, raw-override, or malformed choice

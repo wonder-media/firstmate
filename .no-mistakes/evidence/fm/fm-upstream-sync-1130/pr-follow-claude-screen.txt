@@ -1,0 +1,55 @@
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Opus 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/.no-mistakes/worktrees/72da313f481c/01M8N9H4YECJRK6N2V0CDDFJNQ
+
+▎ Debug mode enabled · logging to {run-worktree}/.test-phase/tmp/fm-pr-follow-live.dSjU3M/claude/debug.log
+
+⏺ fm: ⚓ MERGED: https://github.com/example/project/pull/1
+
+⏺ fm: ⚓ CLOSED: https://github.com/example/project/pull/2
+
+⏺ fm: ⚓ Checks test: FAILURE on bbbbbbb: https://github.com/example/project/pull/3
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · gh auth login for PR status · ← for agents                                                                                                                     ◐ medium · /effort
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

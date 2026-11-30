@@ -1,0 +1,84 @@
+{
+  "schema": "fm-bearings.v1",
+  "home": ".test-phase/hold-home",
+  "generated": "2026-11-30T04:31:16Z",
+  "prs": "not_requested (run: /bearings include PRs)",
+  "contributions": {
+    "scope": "owned contributions per home",
+    "known": 0,
+    "checked": 0,
+    "counts": {
+      "captain": 0,
+      "fleet": 0,
+      "maintainer": 0,
+      "nobody": 0
+    },
+    "complete": true,
+    "proven_clear": true,
+    "unmeasured_homes": 0,
+    "unreadable_records": 0,
+    "unmeasured": 0,
+    "stale_verdicts": 0,
+    "missing_verdicts": 0,
+    "captain_omitted": 0,
+    "captain": []
+  },
+  "in_flight": [],
+  "secondmates": [],
+  "secondmate_reconcile": [],
+  "decisions_open": [
+    {
+      "id": "due-local",
+      "key": "due-local",
+      "verb": "captain-hold",
+      "summary": "Revisit deployment timing: Review window arrived",
+      "question": "Revisit deployment timing: Review window arrived",
+      "owner": "(main)"
+    }
+  ],
+  "landed": [],
+  "gates": [
+    {
+      "id": "full-gate",
+      "title": "A long deployment decision title that must remain complete i…",
+      "blocked_by": "-",
+      "reason": "until 2099-01-01: Preserve every word of…",
+      "owner": "(main)",
+      "filed": "2026-11-29",
+      "title_full": "A long deployment decision title that must remain complete in the visual review board despite compact chat limits",
+      "reason_full": "until 2099-01-01: Preserve every word of this deployment reason, including the final acceptance marker FULL_REASON_END, so the reviewer can make an informed decision"
+    }
+  ],
+  "reports": [],
+  "recorded_prs": [],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "captain holds bucketed blocked, dated, or aged: 1",
+      "reveal": "--all-decisions"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+expected_identity= app exit= 0 output= {"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","reviewDecision":"APPROVED","state":"MERGED","statusCheckRollup":null} stderr= 
+requests= [{'request': 'POST /graphql HTTP/1.1', 'identity': 'ambient'}]
+Traceback (most recent call last):
+  File "{run-worktree}/.test-phase/forge-live.py", line 40, in <module>
+    assert seen[-1]['identity']==expected
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

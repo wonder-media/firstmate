@@ -1,0 +1,6 @@
+Herdr: XDG_CONFIG_HOME=.test-phase/herdr-config FM_HERDR_LAB_STATE_DIR=$PWD/.test-phase/herdr-state bin/fm-herdr-lab.sh prepare fm-lab-validation
+Exit 1: fleet-state tripwire requires exactly one running default session.
+No lab was provisioned. The allowed helper cannot bootstrap a default session; this run must not operate the operator's default session or configuration.
+Rex: command -v rex returned no executable. No host filesystem search performed.
+Workspace-local acquisition attempted: curl -L --max-time 20 https://www.superlogical.com/rex
+The page exposes no anonymous macOS package; macDownload is null, and access requires an invited tester's Discord login. No credentials or application installation were changed.

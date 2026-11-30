@@ -1,0 +1,2 @@
+ok - fm-control relaunch: Codex refreshes the model while preserving explicit overrides across replacements
+ok - fm-control relaunch: a Codex task keeps its recorded account, refuses a signed-out one before stopping, and moves only on --account

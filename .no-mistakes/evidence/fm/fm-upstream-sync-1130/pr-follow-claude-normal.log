@@ -1,0 +1,4 @@
+⏺ fm: ⚓ MERGED: https://github.com/example/project/pull/1
+⏺ fm: ⚓ CLOSED: https://github.com/example/project/pull/2
+⏺ fm: ⚓ Checks test: FAILURE on bbbbbbb: https://github.com/example/project/pull/3
+ok - claude 2.1.332 (Claude Code): three taskless forge changes produced three visible lines, no primary turn or wake
