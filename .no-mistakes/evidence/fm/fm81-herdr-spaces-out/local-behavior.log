@@ -1,0 +1,7 @@
+Fresh child: groups inherited; presentation=off; retired project-spaces absent.
+Existing child: retired local setting preserved without propagation or cleanup.
+
+Real grouping CLI plan with synthetic task records:
+deploy-one	Ops	problem	001.Ops.2.deploy-one	001.Ops
+web-one	Web	done	002.Web.4.web-one	002.Web
+Groups off: plan and placement key empty despite legacy project-spaces=on.
