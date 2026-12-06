@@ -197,9 +197,6 @@ session_still_ours() {
   [ ! -e "$STATE/.afk" ] || return 1
   [ -e "$CONFIG/agy-async" ] || return 1
   [ "$(channel_get conversation 2>/dev/null)" = "$RUN_CONV" ] || return 1
-  # A queued wake (e.g. the last process-event source's terminal result, whose
-  # .source registration is already gone) still needs this cycle to deliver it.
-  fm_supervision_needed "$STATE" "$GRACE" || [ -s "$STATE/.wake-queue" ] || return 1
 }
 
 claim_pidfile() {
@@ -317,7 +314,7 @@ cmd_run() {
     actionable_re='^(signal:|stale:|check:|heartbeat($|:)|supervision-host:)'
   fi
 
-  while still_ours; do
+  while still_ours && { fm_supervision_needed "$STATE" "$GRACE" || [ -s "$STATE/.wake-queue" ]; }; do
     ARM_OUT=$(mktemp "$STATE/.agy-rewake-output.XXXXXX") || exit 1
     if [ "$host_mode" -eq 1 ]; then
       secret=$(channel_get delegate_secret 2>/dev/null) || secret=
@@ -329,7 +326,7 @@ cmd_run() {
     fi
     ARM_PID=$!
     while kill -0 "$ARM_PID" 2>/dev/null; do
-      if ! still_ours; then
+      if ! still_ours || { [ "$host_mode" -eq 0 ] && ! fm_supervision_needed "$STATE" "$GRACE" && [ ! -s "$STATE/.wake-queue" ]; }; then
         log "run: standing down pid=$$"
         exit 0
       fi
@@ -360,6 +357,8 @@ Run bin/fm-wake-drain.sh first, handle the wake, then run its exact WAKE_ACK_REQ
       fi
       exit 0
     fi
+
+    fm_supervision_needed "$STATE" "$GRACE" || [ -s "$STATE/.wake-queue" ] || exit 0
 
     if [ "$host_mode" -eq 1 ] && printf '%s\n' "$out" | grep -q '^supervision-host stood down:'; then
       exit 0

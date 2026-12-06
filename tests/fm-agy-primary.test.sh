@@ -167,6 +167,7 @@ write_host_fixture() {  # <dir> <kind>
     printf 'printf "%%s\\t%%s\\n" "${FM_SUPERVISION_HOST_PRIMARY:-}" "$*" >> "$FM_HOME/state/host-ran"\n'
     case "$kind" in
       handback)
+        printf 'rm -f "$FM_HOME/state/task1.meta"\n'
         printf 'printf "watcher: started pid=%%s (beacon fresh)\\n" "$$"\n'
         printf 'printf "stale: fixture-win needs a look\\n"\n'
         printf 'printf "supervision-host: the away session could not take this wake: fixture; this wake is yours\\n"\n'
@@ -661,8 +662,9 @@ SH
 # polls later. The rewaker must keep the cycle and deliver the result instead
 # of standing down because nothing is registered any more.
 test_turnend_guard_agy_async_rewake_delivers_last_procevent_result() {
-  local dir sent
-  dir=$(make_primary_dir "$TMP_ROOT/stop-async-last-source")
+  local dir sent mode
+  for mode in plain host; do
+  dir=$(make_primary_dir "$TMP_ROOT/stop-async-last-source-$mode")
   write_async_fixtures "$dir"
   rm -f "$dir/state/task1.meta"
   mkdir -p "$dir/state/procevent"
@@ -680,8 +682,23 @@ sleep 3
 printf 'check: process-event result captured: procevent:p1:1\n'
 SH
   chmod +x "$dir/bin/fm-watch-arm.sh"
+  if [ "$mode" = host ]; then
+    : > "$dir/config/supervision-host"
+    cat > "$dir/bin/fm-supervision-host.sh" <<'SH'
+#!/usr/bin/env bash
+while [ ! -e "$FM_HOME/state/release-arm" ]; do sleep 0.2; done
+rm -f "$FM_HOME/state/procevent/p1.source" "$FM_HOME/state/.wake-queue"
+sleep 3
+printf 'supervision-host: branch-outcome: process-event result captured: procevent:p1:1\n'
+SH
+    chmod +x "$dir/bin/fm-supervision-host.sh"
+  fi
   cat > "$dir/fake-agentapi" <<SH
 #!/usr/bin/env bash
+if [ ! -e "$dir/state/send-attempted" ]; then
+  touch "$dir/state/send-attempted"
+  exit 1
+fi
 printf '%s\n' "\$*" >> "$dir/state/sent"
 SH
   chmod +x "$dir/fake-agentapi"
@@ -704,6 +721,7 @@ SH
   assert_contains "$sent" "process-event result captured: procevent:p1:1" \
     "last source: the queued terminal result must still be delivered after the last source unregistered"
   [ ! -e "$dir/state/.agy-rewake.pid" ] || fail "last source: the rewaker must exit after delivering the result"
+  done
   pass "fm-turnend-guard-agy: async rewake delivers the last process-event source's queued result"
 }
 
@@ -769,9 +787,11 @@ agy_delegate_owned() {  # <dir> <owner-pid> <identity> [env...]; fd 8 passes thr
 }
 
 test_session_lock_agy_delegate_requires_secret_and_opt_in() {
-  local dir owner identity secret=0123456789abcdef0123456789abcdef i
-  dir=$(make_primary_dir "$TMP_ROOT/agy-delegate")
-  "$FAKE_AGY" -c 'exec sleep 60' &
+  local dir owner identity secret=0123456789abcdef0123456789abcdef i name
+  for name in agy antigravity Antigravity; do
+  cp "$FAKE_AGY" "$TMP_ROOT/$name"
+  dir=$(make_primary_dir "$TMP_ROOT/agy-delegate-$name")
+  "$TMP_ROOT/$name" -c 'exec sleep 60' &
   owner=$!
   for i in $(seq 1 50); do
     bash -c '. "$1/bin/fm-wake-lib.sh"; . "$1/bin/fm-session-lock-lib.sh"; fm_harness_pid_alive "$2"' _ "$ROOT" "$owner" && break
@@ -799,6 +819,7 @@ test_session_lock_agy_delegate_requires_secret_and_opt_in() {
     fail "agy delegate: without config/agy-async the delegation must not exist, even with the secret"
   fi
   kill "$owner" 2>/dev/null; wait "$owner" 2>/dev/null
+  done
   pass "session-lock: agy host delegate requires config/agy-async and the registration secret, never the discoverable owner pid and identity alone"
 }
 
