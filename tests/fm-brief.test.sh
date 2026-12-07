@@ -10,7 +10,6 @@
 # fails, not just the generated brief. The DOD and Herdr-section builders now
 # use `IFS= read -r -d '' VAR <<EOF || true` instead, which removes the `$(...)`
 # wrapper and eliminates the whole defect class regardless of future prose.
-# test_no_heredoc_in_command_substitution guards that structure directly.
 # Ambient `bash -n` here is Bash 5 and cannot see the bug, so the real
 # cross-version enforcement lives in the macos-stock-bash CI job.
 set -u
@@ -24,8 +23,7 @@ mkdir -p "$BRIEF_HOME/data"
 
 # The script itself must always parse under the ambient bash. That is Bash 5 in
 # CI and locally, where the issue #958/#1069 parser bug does not fire, so this
-# is a weak guard on its own; test_no_heredoc_in_command_substitution and the
-# macos-stock-bash CI job carry the real cross-version enforcement.
+# is a weak guard on its own.
 test_script_parses() {
   local out rc
   out=$(bash -n "$ROOT/bin/fm-brief.sh" 2>&1); rc=$?
@@ -34,140 +32,61 @@ test_script_parses() {
   pass "fm-brief.sh: bash -n succeeds"
 }
 
-# Structural class guard (issues #166, #958, #1069): never build a variable by
-# wrapping a heredoc in a command substitution (`VAR=$(cat <<EOF ... EOF)`).
-# That construct is what breaks Bash 3.2 parsing, and pinning one historical
-# apostrophe phrase (as the old test did) missed the #945 reintroduction. This
-# guards the *shape* directly against the whole file, so any future DOD or
-# section builder that reintroduces the class fails here regardless of prose.
-test_no_heredoc_in_command_substitution() {
-  local unsafe safe
-  unsafe="$TMP_ROOT/heredoc-in-substitution.sh"
-  safe="$TMP_ROOT/plain-heredoc.sh"
-  # shellcheck disable=SC2016 # Literal shell fixtures must remain unexpanded.
-  printf '%s\n' 'value=$(' '  cat <<EOF' 'body' 'EOF' ')' > "$unsafe"
-  # shellcheck disable=SC2016 # Literal shell fixtures must remain unexpanded.
-  printf '%s\n' 'cat <<EOF' '$(' '  cat <<INNER' 'INNER' ')' 'EOF' > "$safe"
-  if no_heredoc_in_command_substitution "$unsafe"; then
-    fail "structural guard accepted a multiline heredoc nested in a command substitution"
-  fi
-  no_heredoc_in_command_substitution "$safe" \
-    || fail "structural guard treated heredoc body prose as shell structure"
-  no_heredoc_in_command_substitution "$ROOT/bin/fm-brief.sh" \
-    || fail "fm-brief.sh wraps a heredoc in a command substitution (breaks Bash 3.2 parsing)"
-  pass "fm-brief.sh: no heredoc is nested inside a command substitution (Bash 3.2 parse-safe)"
+test_repository_positional_is_scout_optional_and_ship_required() {
+  local home out rc
+  home="$TMP_ROOT/repo-positional-home"
+  mkdir -p "$home/data"
+
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" scout-no-repo --scout 2>&1); rc=$?
+  expect_code 0 "$rc" "scout scaffold without a repository must succeed (got: $out)"
+  grep -Fxq 'You are in a disposable git worktree of the task repository, at a detached HEAD on a clean default branch.' \
+    "$home/data/scout-no-repo/brief.md" || fail "scout scaffold without a repository rendered a malformed Setup line"
+
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" scout-no-repo-base --scout --base-branch release/1 2>&1); rc=$?
+  expect_code 0 "$rc" "scout scaffold with a base branch and no repository must succeed (got: $out)"
+  # shellcheck disable=SC2016 # The inner shell expands its own positional parameters.
+  out=$(bash -c '. "$1" && fm_brief_base_branches "$2"' _ "$ROOT/bin/fm-dod-lib.sh" "$home/data/scout-no-repo-base/brief.md") \
+    || fail "repository-less scout Setup line lost its base branch"
+  [ "$out" = release/1 ] || fail "repository-less scout Setup line carried the wrong base branch: $out"
+
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" ship-no-repo --mode direct-PR 2>&1); rc=$?
+  expect_code 1 "$rc" "ship scaffold without a repository must refuse (got: $out)"
+  case "$out" in
+    *"ship briefs require a repository"*) ;;
+    *) fail "ship scaffold without a repository gave no clear refusal: $out" ;;
+  esac
+  case "$out" in
+    *"unbound variable"*) fail "ship scaffold without a repository crashed: $out" ;;
+  esac
+  [ ! -e "$home/data/ship-no-repo" ] || fail "refused ship scaffold left a data directory"
+  pass "fm-brief.sh: repository positional is optional for scouts and required for ships"
 }
 
-no_heredoc_in_command_substitution() {
-  perl - "$1" <<'PERL'
-use strict;
-use warnings;
-
-my $path = shift;
-open my $source, '<', $path or die "$path: $!\n";
-my @frames;
-my @heredocs;
-my $quote = '';
-my $line_number = 0;
-
-while (my $line = <$source>) {
-  $line_number++;
-  if (@heredocs) {
-    my $candidate = $line;
-    $candidate =~ s/\r?\n\z//;
-    $candidate =~ s/^\t+// if $heredocs[0]{strip_tabs};
-    shift @heredocs if $candidate eq $heredocs[0]{delimiter};
-    next;
-  }
-
-  my $length = length $line;
-  for (my $i = 0; $i < $length; $i++) {
-    my $char = substr($line, $i, 1);
-    if ($quote eq "'") {
-      $quote = '' if $char eq "'";
-      next;
-    }
-    if ($char eq '\\') {
-      $i++;
-      next;
-    }
-    if ($quote eq '"' && $char eq '"') {
-      $quote = '';
-      next;
-    }
-    if ($char eq "'" && $quote eq '') {
-      $quote = "'";
-      next;
-    }
-    if ($char eq '"' && $quote eq '') {
-      $quote = '"';
-      next;
-    }
-    if ($char eq '#' && $quote eq '' && ($i == 0 || substr($line, $i - 1, 1) =~ /[\s;|&()]/)) {
-      last;
-    }
-    if ($char eq '$' && substr($line, $i + 1, 1) eq '(') {
-      push @frames, { depth => 1, quote => $quote };
-      $quote = '';
-      $i++;
-      next;
-    }
-    if (@frames && $quote eq '' && $char eq '(') {
-      $frames[-1]{depth}++;
-      next;
-    }
-    if (@frames && $quote eq '' && $char eq ')') {
-      $frames[-1]{depth}--;
-      if ($frames[-1]{depth} == 0) {
-        my $frame = pop @frames;
-        $quote = $frame->{quote};
-      }
-      next;
-    }
-    next unless $quote eq '' && $char eq '<' && substr($line, $i + 1, 1) eq '<';
-    if (@frames) {
-      print STDERR "$path:$line_number\n";
-      exit 1;
-    }
-
-    my $j = $i + 2;
-    my $strip_tabs = substr($line, $j, 1) eq '-';
-    $j++ if $strip_tabs;
-    $j++ while substr($line, $j, 1) =~ /[ \t]/;
-    my $delimiter = '';
-    my $delimiter_quote = '';
-    for (; $j < $length; $j++) {
-      my $token = substr($line, $j, 1);
-      if ($delimiter_quote) {
-        if ($token eq $delimiter_quote) {
-          $delimiter_quote = '';
-        } elsif ($token eq '\\' && $delimiter_quote eq '"') {
-          $j++;
-          $delimiter .= substr($line, $j, 1);
-        } else {
-          $delimiter .= $token;
-        }
-        next;
-      }
-      if ($token eq "'" || $token eq '"') {
-        $delimiter_quote = $token;
-        next;
-      }
-      if ($token eq '\\') {
-        $j++;
-        $delimiter .= substr($line, $j, 1);
-        next;
-      }
-      last if $token =~ /[\s;|&()<>]/;
-      $delimiter .= $token;
-    }
-    push @heredocs, { delimiter => $delimiter, strip_tabs => $strip_tabs };
-    $i = $j - 1;
-  }
+expect_missing_task_id_refused() {  # <home> <fm-brief.sh args...>
+  local home=$1 out rc
+  shift
+  out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$@" 2>&1); rc=$?
+  expect_code 1 "$rc" "missing task id must refuse for [$*] (got: $out)"
+  case "$out" in
+    *"require a task id"*) ;;
+    *) fail "missing task id gave no clear refusal for [$*]: $out" ;;
+  esac
 }
 
-exit 0;
-PERL
+test_missing_task_id_is_refused() {
+  local home left
+  home="$TMP_ROOT/missing-id-home"
+  mkdir -p "$home/data"
+
+  expect_missing_task_id_refused "$home" --scout
+  expect_missing_task_id_refused "$home" --mode direct-PR
+  expect_missing_task_id_refused "$home" --secondmate --no-projects
+  expect_missing_task_id_refused "$home" "" --scout
+  expect_missing_task_id_refused "$home" "" repo --mode local-only --branch-prefix x-
+
+  left=$(ls -A "$home/data")
+  [ -z "$left" ] || fail "refused scaffold wrote into data: $left"
+  pass "fm-brief.sh: a missing task id is refused for every brief kind"
 }
 
 test_help_includes_entire_header() {
@@ -721,6 +640,67 @@ test_herdr_lab_omission_is_loud_for_ship_and_scout() {
   pass "fm-brief.sh: ship and scout scaffolds make omitted Herdr intent fail-visible"
 }
 
+# The worker's opening turn must not end at an announcement: the first
+# instruction after the identity line tells it to append its status line and
+# then begin work, and points at rule 4 rather than duplicating the command.
+# It is the brief's only "first action", so the ship Setup steps cannot claim
+# a competing one.
+test_crewmate_scaffolds_open_with_status_then_work() {
+  local home id brief second lead next count
+  home="$TMP_ROOT/opening-home"
+  mkdir -p "$home/data" "$home/config"
+  : > "$home/config/brief-status-first"
+  for kind in ship scout; do
+    id="brief-opening-$kind"
+    if [ "$kind" = scout ]; then
+      FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --scout >/dev/null 2>&1
+    else
+      FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --mode no-mistakes >/dev/null 2>&1
+    fi
+    brief="$home/data/$id/brief.md"
+    second=$(sed -n 2p "$brief")
+    lead='Your first action'
+    next='then begin the first unit of work'
+    if [ "$kind" = ship ]; then
+      lead='Once the Setup isolation check passes, your first action'
+      next='then run the numbered Setup steps and begin the first unit of work'
+    fi
+    # shellcheck disable=SC2016 # The backticks are literal brief text.
+    case "$second" in
+      "$lead is to append a \`working:\` status line with the rule 4 command under Rules, $next in the same turn; ending this opening turn with no work product is a stall, not a finish.") ;;
+      *) fail "$kind scaffold does not open with the status-then-work instruction (got: $second)" ;;
+    esac
+    count=$(grep -ci 'first action' "$brief")
+    [ "$count" = 1 ] || fail "$kind scaffold names $count first actions, want only the opening line"
+    assert_grep "4. Report status by appending one line:" "$brief" \
+      "$kind scaffold lost the rule 4 status protocol the opening points to"
+  done
+  pass "fm-brief.sh: ship and scout scaffolds open with status-then-work"
+}
+
+# Without config/brief-status-first the scaffolds are the unchanged upstream
+# text: no status-then-work line, and the ship Setup step 1 keeps its original
+# "First action" wording.
+test_status_first_opening_is_off_by_default() {
+  local home id brief
+  home="$TMP_ROOT/opening-off-home"
+  mkdir -p "$home/data"
+  for kind in ship scout; do
+    id="brief-opening-off-$kind"
+    if [ "$kind" = scout ]; then
+      FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --scout >/dev/null 2>&1
+    else
+      FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --mode no-mistakes >/dev/null 2>&1
+    fi
+    brief="$home/data/$id/brief.md"
+    [ -z "$(sed -n 2p "$brief")" ] || fail "$kind scaffold gained a second line with the switch off (got: $(sed -n 2p "$brief"))"
+    assert_no_grep "stall, not a finish" "$brief" "$kind scaffold carries the status-then-work line with the switch off"
+  done
+  assert_grep '1. First action: create your branch: ' "$home/data/brief-opening-off-ship/brief.md" \
+    "ship Setup step 1 lost its upstream wording with the switch off"
+  pass "fm-brief.sh: status-then-work opening is off without config/brief-status-first"
+}
+
 # Regression (issue #2575): AGENTS.md section 11 and this script's own help tell
 # firstmate to fill `{TASK}` and `{FIRSTMATE_SPEC}`. The unguarded Herdr gate used
 # to quote `{TASK}` in its own prose, so that documented global replace spliced
@@ -848,6 +828,8 @@ test_secondmate_marked_request_reporting_contract() {
     "secondmate charter lost the mechanical helper invocation"
   assert_grep 'do not pass a status path' "$brief" \
     "secondmate charter still tells the mate to pass a hand path to the helper"
+  assert_no_grep '--task <child>' "$brief" \
+    "default charter must not request opt-in child results"
   assert_grep 'For a terse result, a status line is the whole answer.' "$brief" \
     "secondmate charter lost terse result reporting"
   assert_grep 'append a status line that points to that doc' "$brief" \
@@ -862,7 +844,24 @@ test_secondmate_marked_request_reporting_contract() {
     "secondmate charter did not name a landed merge as a reporting trigger"
   assert_grep 'States: working, needs-decision, blocked, paused, done, failed.' "$brief" \
     "secondmate charter changed the preserved status vocabulary"
-  pass "fm-brief.sh: marked requests avoid generic acknowledgements and preserve material reporting"
+  mkdir -p "$home/config"
+  touch "$home/config/wait-no-turns" "$home/config/fleet-ledger" "$home/config/ready-after-green"
+  FM_HOME="$home" FM_SECONDMATE_CHARTER='Handle routed domain work.' \
+    "$ROOT/bin/fm-brief.sh" existing-settings --secondmate --no-projects >/dev/null 2>&1
+  assert_no_grep '--task <child>' "$home/data/existing-settings/brief.md" \
+    "pre-existing settings must not enable child results"
+  touch "$home/config/reply-child-state"
+  FM_HOME="$home" FM_SECONDMATE_CHARTER='Handle routed domain work.' \
+    "$ROOT/bin/fm-brief.sh" child-results --secondmate --no-projects >/dev/null 2>&1
+  brief="$home/data/child-results/brief.md"
+  # shellcheck disable=SC2016 # Backticks are literal generated brief text.
+  assert_grep 'run `bin/fm-secondmate-report.sh --task <child> <verb> <corr_id> <note>` with `--task <child>` before the verb' "$brief" \
+    "opted-in charter lost the child-report invocation"
+  assert_grep 'reads the overall result from that verdict, never from your verb' "$brief" \
+    "opted-in charter lost the child verdict rule"
+  assert_grep 'When this home also has' "$brief" \
+    "charter must require the mate to opt in separately"
+  pass "fm-brief.sh: marked requests preserve material reporting and make child results opt-in"
 }
 
 test_secondmate_directory_paths_are_absolute_and_output_is_stable() {
@@ -1075,7 +1074,7 @@ test_ship_and_scout_teach_validation_round_pause() {
     brief="$home/data/$id/brief.md"
     assert_grep "your own validation round, which you declare once just before its blocking hold" "$brief" \
       "$kind brief did not teach workers to declare their validation-round wait before holding it"
-    assert_grep "append \`paused:\` once just before its first blocking command, then stay in the command" "$brief" \
+    assert_grep "append \`paused [wait=job] [at=<epoch>]:\` once just before its first blocking command, then stay in the command" "$brief" \
       "$kind brief's Waiting section does not declare the validation round once and then hold it"
     assert_no_grep "is not a \`paused:\` wait" "$brief" \
       "$kind brief still tells workers never to declare a wait they hold in a command"
@@ -1085,7 +1084,7 @@ test_ship_and_scout_teach_validation_round_pause() {
       "$kind brief did not teach workers to declare their validation-round wait"
     assert_grep 'Before ending your turn with your own background shell or monitor still running' "$brief" \
       "$kind brief did not require declaring a background-work wait"
-    assert_grep 'before waiting on your own pipeline run or a long foreground command' "$brief" \
+    assert_grep 'before waiting on your own pipeline run, a long foreground command, or your own validation round' "$brief" \
       "$kind brief did not require declaring a pipeline or foreground wait"
     assert_grep 'Firstmate may still raise one first-sight alert' "$brief" \
       "$kind brief incorrectly promised to suppress the first alert"
@@ -1661,20 +1660,22 @@ test_branch_prefix_value_is_validated() {
 test_branch_prefix_command_is_shell_safe() {
   local home id prefix marker brief command repo branch
   home="$TMP_ROOT/branch-prefix-shell-safe-home"
-  marker="$TMP_ROOT/branch-prefix-shell-safe-marker"
+  # A parent such as .no-mistakes is not a valid Git ref component.
+  # Keep the injected filename relative to the repository executing the command.
+  marker='branch-prefix-shell-safe-marker'
   id='brief-branch-safe-g3'
   prefix="\$(touch\${IFS}$marker)"
   mkdir -p "$home/data"
-  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode local-only --branch-prefix "$prefix" >/dev/null 2>&1 \
+  repo="$TMP_ROOT/branch-prefix-shell-safe-repo"
+  git init -q "$repo" || fail "could not initialize shell-safety fixture repository"
+  ( cd "$repo" && FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj --mode local-only --branch-prefix "$prefix" ) >/dev/null 2>&1 \
     || fail "a ref-format-valid metacharacter prefix should scaffold safely"
   brief="$home/data/$id/brief.md"
   # shellcheck disable=SC2016 # The sed expression intentionally contains literal backticks.
   command=$(sed -n 's/^1\. First action: create your branch: `\(.*\)`$/\1/p' "$brief")
   [ -n "$command" ] || fail "generated brief exposed no branch-creation command"
-  repo="$TMP_ROOT/branch-prefix-shell-safe-repo"
-  git init -q "$repo" || fail "could not initialize shell-safety fixture repository"
   ( cd "$repo" && eval "$command" ) || fail "generated branch-creation command did not run"
-  assert_absent "$marker" "generated branch command executed the prefix's command substitution"
+  assert_absent "$repo/$marker" "generated branch command executed the prefix's command substitution"
   branch=$(git -C "$repo" branch --show-current)
   [ "$branch" = "$prefix$id" ] \
     || fail "generated branch command did not create the literal configured branch (got '$branch')"
@@ -1756,7 +1757,6 @@ test_crewmate_scaffolds_forbid_pool_administration() {
 }
 
 test_script_parses
-test_no_heredoc_in_command_substitution
 test_help_includes_entire_header
 test_ship_modes_generate_clean_briefs
 test_forge_selection_renders_correct_cli
@@ -1798,3 +1798,7 @@ test_branch_prefix_is_refused_where_it_does_not_apply
 test_branch_prefix_value_is_validated
 test_branch_prefix_command_is_shell_safe
 test_crewmate_scaffolds_forbid_pool_administration
+test_crewmate_scaffolds_open_with_status_then_work
+test_status_first_opening_is_off_by_default
+test_repository_positional_is_scout_optional_and_ship_required
+test_missing_task_id_is_refused
