@@ -1,0 +1,12 @@
+$ bash bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 98704.1796601319.K5iv06
+
+exit=0
+Remaining queue:
+
+Post-ack drain (decision remains unresolved):
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+probe [key=release] blocked: synthetic release approval required
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+
+exit=0

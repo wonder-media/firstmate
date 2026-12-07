@@ -1,0 +1,86 @@
+$ bash bin/fm-lab-home.sh create {run-worktree}/.c
+{run-worktree}/.c
+
+[exit 0]
+$ tmux -L fm-lab new-session -d -s primary -n fm-code -x 120 -y 40 -c {run-worktree} -e FM_HOME={run-worktree}/.c codex
+
+[exit 0]
+$ tmux -L fm-lab capture-pane -p -t primary:fm-code -S -80
+  Welcome to Codex, OpenAI's command-line coding agent
+
+  Choose how you want to use Codex.
+
+> 1. Sign in with ChatGPT
+     Usage included with Plus, Pro, Business, and Enterprise plans
+
+  2. Sign in with Device Code
+     Sign in from another device with a one-time code
+
+  3. Sign in another way
+     Use an API key or another provider
+
+  Press enter to continue
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[exit 0]
+$ tmux -L fm-lab display-message -p -t primary:fm-code #{socket_path}
+{run-worktree}/.c/tmux/tmux-501/fm-lab
+
+[exit 0]
+$ git init -q -b fm/code {run-worktree}/.c/project
+
+[exit 0]
+$ git -C {run-worktree}/.c/project -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm Synthetic local task
+
+[exit 0]
+$ git -C {run-worktree}/.c/project rev-parse HEAD
+82f3268ef192274fa626def14357165f385eb6ed
+
+[exit 0]
+$ bash bin/fm-crew-state.sh code
+state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+
+[exit 0]
+$ bash bin/fm-crew-state.sh code
+state: done · source: status-log · ready in branch fm/code · harness state unavailable (unknown codex-unverified)
+
+[exit 0]
+$ bash bin/fm-crew-state.sh code
+state: unknown · source: pane · harness state unavailable (unknown codex-unverified)
+
+[exit 0]
+$ tmux -L fm-lab new-window -d -n fm-mate -c {run-worktree} /bin/sh
+
+[exit 0]
+$ bash bin/fm-crew-state.sh mate
+state: blocked · source: status-log · secondmate coordinator blocked: synthetic vendor access unavailable
+
+[exit 0]
+$ tmux -L fm-lab kill-server
+
+[exit 0]

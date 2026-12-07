@@ -1,0 +1,15 @@
+{
+  "schema": "fm-lavish-url.v1",
+  "url": "http://127.0.0.1:60651/index.html",
+  "host": "127.0.0.1",
+  "viewport": "desktop",
+  "viewport_size": "1100x750",
+  "captured_at": "2026-12-06T23:00:00Z",
+  "enhancers": [
+    "default"
+  ],
+  "inaccessible_stylesheets": [],
+  "title": "Snapshot stylesheet probe",
+  "reported_url": "http://127.0.0.1:60651/index.html",
+  "snapshot": "{run-worktree}/.browser-test/www/snapshot.html"
+}

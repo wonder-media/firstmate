@@ -1,0 +1,247 @@
+$ bash bin/fm-ask-freshness.sh {run-worktree}/.live-test/report.md
+
+[exit 0]
+
+$ bash bin/fm-ask-freshness.sh {run-worktree}/.live-test/report.md
+line 3: fresh age 1m (checked_at 2026-12-06T23:52:09Z): | fresh | 2026-12-06T23:52:09Z |
+all 1 rows are within 2h
+
+[exit 0]
+
+$ bash bin/fm-ask-freshness.sh {run-worktree}/.live-test/report.md
+error: 1 of 1 rows are older than 2h or have no readable checked_at; re-check these before putting them to the captain:
+  line 3: STALE age 3h00m (checked_at 2026-12-06T20:53:09Z): | stale | 2026-12-06T20:53:09Z |
+line 3: STALE age 3h00m (checked_at 2026-12-06T20:53:09Z): | stale | 2026-12-06T20:53:09Z |
+
+[exit 1]
+
+$ bash bin/fm-ask-freshness.sh {run-worktree}/.live-test/report.md
+error: 1 of 1 rows are older than 2h or have no readable checked_at; re-check these before putting them to the captain:
+  line 3: UNREADABLE age -1h00m (checked_at 2026-12-07T00:53:10Z) is in the future: | future | 2026-12-07T00:53:10Z |
+line 3: UNREADABLE age -1h00m (checked_at 2026-12-07T00:53:10Z) is in the future: | future | 2026-12-07T00:53:10Z |
+
+[exit 1]
+
+$ bash bin/fm-ask-freshness.sh {run-worktree}/.live-test/report.md
+error: 1 table(s) in '{run-worktree}/.live-test/report.md' have no 'checked_at' column, so their rows were never dated; add the column and re-check them:
+  table at line 1: no 'checked_at' column
+
+[exit 2]
+
+$ /bin/bash bin/fm-brief.sh probe demo --mode local-only
+scaffolded: {run-worktree}/.live-test/data/probe/brief.md (ship, mode=local-only; replace {TASK} and {FIRSTMATE_SPEC})
+
+[exit 0]
+
+$ /bin/bash bin/fm-brief.sh invalid demo --mode local-only --closes 12
+error: fm-brief.sh --closes: a linked issue is carried by the no-mistakes pipeline only, not mode=local-only
+
+[exit 1]
+
+$ bash bin/fm-tasks-axi.sh add ready Synthetic ready --kind ship --repo demo
+ok: added ready (ship, repo demo) -> Queued
+task:
+  id: ready
+  title: Synthetic ready
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: ship
+  repo: demo
+  priority: "-"
+  created: 2026-12-06
+  closed: "-"
+  deps: none
+  links: none
+  body: ""
+help[2]:
+  - Run `tasks-axi start ready` to move it to in flight
+  - Run `tasks-axi block ready --by <other>` to record a dependency
+
+[exit 0]
+
+$ bash bin/fm-tasks-axi.sh add held Synthetic held --kind ship --repo demo
+ok: added held (ship, repo demo) -> Queued
+task:
+  id: held
+  title: Synthetic held
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: ship
+  repo: demo
+  priority: "-"
+  created: 2026-12-06
+  closed: "-"
+  deps: none
+  links: none
+  body: ""
+help[2]:
+  - Run `tasks-axi start held` to move it to in flight
+  - Run `tasks-axi block held --by <other>` to record a dependency
+
+[exit 0]
+
+$ bash bin/fm-tasks-axi.sh add lost Synthetic lost --kind ship --repo demo
+ok: added lost (ship, repo demo) -> Queued
+task:
+  id: lost
+  title: Synthetic lost
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: ship
+  repo: demo
+  priority: "-"
+  created: 2026-12-06
+  closed: "-"
+  deps: none
+  links: none
+  body: ""
+help[2]:
+  - Run `tasks-axi start lost` to move it to in flight
+  - Run `tasks-axi block lost --by <other>` to record a dependency
+
+[exit 0]
+
+$ bash bin/fm-tasks-axi.sh hold held --kind captain --reason Choose release date
+ok: hold held -> held (captain)
+task:
+  id: held
+  title: Synthetic held
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: yes
+  hold_reason: Choose release date
+  hold_kind: captain
+  hold_until: "-"
+  kind: ship
+  repo: demo
+  priority: "-"
+  created: 2026-12-06
+  closed: "-"
+  deps: none
+  links: none
+  body: ""
+help[2]:
+  - Run `tasks-axi unhold held` to resume dispatch
+  - Run `tasks-axi ready --include-held` to review paused work
+
+[exit 0]
+
+$ bash bin/fm-tasks-axi.sh start lost
+ok: start lost -> In flight
+help[1]:
+  - Run `tasks-axi done lost --pr <url>` when it ships
+
+[exit 0]
+
+$ bash bin/fm-progress-sweep.sh --all
+orphan	lost	no-task-record
+orphan	ready	queued-ready
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-sessionstart-run.sh
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-arm-pretool-check.sh --claude
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-cd-pretool-check.sh --claude
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-subagent-pretool-check.sh --claude
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-host-mirror.sh hook claude
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-turnend-guard.sh --claude
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-claude-stop-autoarm.sh
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-host-mirror.sh hook claude
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-stow-guard.sh
+
+[exit 0]
+
+$ bash -c [ -z "${FM_TASK_ID:-}" ] || exit 0; [ -z "${GROK_AGENT:-}${GROK_HOOK_EVENT:-}" ] || exit 0; exec "$CLAUDE_PROJECT_DIR"/bin/fm-claude-stop-autoarm.sh
+
+[exit 0]
+
+$ bash -c bash -lc '[ -z "${FM_TASK_ID:-}" ] || exit 0; payload=$(cat 2>/dev/null || true); [ -n "$payload" ] || exit 0; command -v jq >/dev/null 2>&1 || exit 0; root=$(pwd -P) || exit 0; [ -x "$root/bin/fm-sessionstart-run.sh" ] || exit 0; [ -f "$root/AGENTS.md" ] || exit 0; [ -f "$root/.codex/hooks.json" ] || exit 0; jq -e "any(.hooks.SessionStart[]?.hooks[]?.command?; type == \"string\" and contains(\"fm-sessionstart-run.sh\"))" "$root/.codex/hooks.json" >/dev/null 2>&1 || exit 0; if [ -x "$root/bin/fm-codex-stop-park.sh" ]; then printf "%s" "$payload" | "$root/bin/fm-codex-stop-park.sh" --session-start; else printf "%s" "$payload" | "$root/bin/fm-sessionstart-run.sh"; fi'
+
+[exit 0]
+
+$ bash -c bash -lc '[ -z "${FM_TASK_ID:-}" ] || exit 0; payload=$(cat 2>/dev/null || true); [ -n "$payload" ] || exit 0; command -v jq >/dev/null 2>&1 || exit 0; root=$(pwd -P) || exit 0; [ -x "$root/bin/fm-arm-pretool-check.sh" ] || exit 0; [ -f "$root/AGENTS.md" ] || exit 0; [ -f "$root/.codex/hooks.json" ] || exit 0; jq -e "any(.hooks.PreToolUse[]?.hooks[]?.command?; type == \"string\" and contains(\"fm-arm-pretool-check.sh\"))" "$root/.codex/hooks.json" >/dev/null 2>&1 || exit 0; printf "%s" "$payload" | "$root/bin/fm-arm-pretool-check.sh"'
+
+[exit 0]
+
+$ bash -c bash -lc '[ -z "${FM_TASK_ID:-}" ] || exit 0; payload=$(cat 2>/dev/null || true); [ -n "$payload" ] || exit 0; command -v jq >/dev/null 2>&1 || exit 0; root=$(pwd -P) || exit 0; [ -x "$root/bin/fm-cd-pretool-check.sh" ] || exit 0; [ -f "$root/AGENTS.md" ] || exit 0; [ -f "$root/.codex/hooks.json" ] || exit 0; jq -e "any(.hooks.PreToolUse[]?.hooks[]?.command?; type == \"string\" and contains(\"fm-cd-pretool-check.sh\"))" "$root/.codex/hooks.json" >/dev/null 2>&1 || exit 0; printf "%s" "$payload" | "$root/bin/fm-cd-pretool-check.sh"'
+
+[exit 0]
+
+$ bash -c bash -c 'fm_codex_stop() { [ -z "${FM_TASK_ID:-}" ] || return 0; payload=$(cat 2>/dev/null || true); [ -n "$payload" ] || return 0; command -v jq >/dev/null 2>&1 || return 0; root=$(pwd -P) || return 0; [ -x "$root/bin/fm-turnend-guard.sh" ] || return 0; [ -f "$root/AGENTS.md" ] || return 0; [ -f "$root/.codex/hooks.json" ] || return 0; jq -e "any(.hooks.Stop[]?.hooks[]?.command?; type == \"string\" and contains(\"fm-turnend-guard.sh\"))" "$root/.codex/hooks.json" >/dev/null 2>&1 || return 0; if [ -x "$root/bin/fm-codex-stop-park.sh" ]; then printf "%s" "$payload" | "$root/bin/fm-codex-stop-park.sh" --guard; else printf "%s" "$payload" | "$root/bin/fm-turnend-guard.sh"; fi; }; fm_codex_stop; code=$?; if [ "$code" -eq 0 ]; then printf "{}\n"; fi; exit "$code"'
+{}
+
+[exit 0]
+
+$ bash -c bash -lc '[ -z "${FM_TASK_ID:-}" ] || exit 0; root=$(pwd -P) || exit 0; [ -x "$root/bin/fm-codex-stop-park.sh" ] || exit 0; [ -f "$root/AGENTS.md" ] || exit 0; exec "$root/bin/fm-codex-stop-park.sh"'
+
+[exit 0]
+
+$ bash -c bash -c '[ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CURSOR_PROJECT_DIR"/bin/fm-sessionstart-cursor.sh --source startup'
+
+[exit 0]
+
+$ bash -c bash -c '[ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CURSOR_PROJECT_DIR"/bin/fm-turnend-guard-cursor.sh'
+
+[exit 0]
+
+$ bash -c bash -c '[ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CURSOR_PROJECT_DIR"/bin/fm-arm-pretool-check.sh --cursor'
+
+[exit 0]
+
+$ bash -c bash -c '[ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CURSOR_PROJECT_DIR"/bin/fm-cd-pretool-check.sh --cursor'
+
+[exit 0]
+
+$ bash -c bash -c '[ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CURSOR_PROJECT_DIR"/bin/fm-host-mirror.sh hook cursor'
+
+[exit 0]
+
+$ bash -c bash -c '[ -z "${FM_TASK_ID:-}" ] || exit 0; exec "$CURSOR_PROJECT_DIR"/bin/fm-host-mirror.sh hook cursor'
+
+[exit 0]
+
+$ bash -c bash -lc '[ -z "${FM_TASK_ID:-}" ] || exit 0; [ -n "${GROK_WORKSPACE_ROOT:-}" ] || exit 0; exec "${GROK_WORKSPACE_ROOT:-}/bin/fm-turnend-guard-grok.sh"'
+
+[exit 0]
+
+Worker-marked real registered commands produced no output and no home mutations.

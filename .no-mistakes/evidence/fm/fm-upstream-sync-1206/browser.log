@@ -1,0 +1,94 @@
+$ chrome-devtools-axi open http://127.0.0.1:60651/index.html
+error: No page is currently selected
+code: BROWSER_ERROR
+help[3]: Run `chrome-devtools-axi open <url>` to open a page,Run `chrome-devtools-axi pages` to list tabs,Run `chrome-devtools-axi selectpage <id>` to select a tab
+
+[exit 1]
+$ chrome-devtools-axi pages
+pages[2]{id,url,selected}:
+  1,about:blank,false
+  2,http://127.0.0.1:60651/index.html,false
+help[2]:
+  Run `chrome-devtools-axi selectpage <id>` to switch tabs
+  Run `chrome-devtools-axi newpage <url>` to open a new tab
+
+[exit 0]
+$ chrome-devtools-axi selectpage 2
+page:
+  title: Snapshot stylesheet probe
+  refs: 5
+snapshot:
+uid=g8:1_0 RootWebArea "Snapshot stylesheet probe" url="http://127.0.0.1:60651/index.html"
+  uid=g8:1_1 heading "Firstmate snapshot probe" level="1"
+  uid=g8:1_2 "Readable CSS and cascade order preserved"
+  uid=g8:1_3 "Adopted stylesheet stays active"
+  uid=g8:1_4 button "Captured button"
+help[2]:
+  Run `chrome-devtools-axi click @g8:1_4` to click the "Captured button" button
+  Use `chrome-devtools-axi eval <expr>` for JS expressions. For multi-statement code, pass a function: `eval "() => { ...; return result }"`
+
+[exit 0]
+$ chrome-devtools-axi emulate --viewport
+emulated:
+  viewport: 1100x750x1
+
+[exit 0]
+$ chrome-devtools-axi screenshot ~/.no-mistakes/evidence/01M96VGEW4GTKRS1NBFYPGV8YV/snapshot-source.png
+screenshot: ~/.no-mistakes/evidence/01M96VGEW4GTKRS1NBFYPGV8YV/snapshot-source.png
+
+[exit 0]
+$ chrome-devtools-axi eval --full
+result: "{\"url\":\"http://127.0.0.1:60651/index.html\",\"baseURI\":\"http://127.0.0.1:60651/index.html\",\"title\":\"Snapshot stylesheet probe\",\"html\":\"<html><head><title>Snapshot stylesheet probe</title><style data-fm-captured-sheet=\\\"0\\\">body{font:20px sans-serif;background:#eef3f8;color:#183047;padding:48px}.card{padding:32px;background:white;border:3px solid #168c60;border-radius:12px} .tag{color:#168c60}</style><style id=\\\"disabled\\\"></style><style media=\\\"print\\\" data-fm-captured-sheet=\\\"1\\\">.card{display:none}</style></head><body><article class=\\\"card\\\"><h1>Firstmate snapshot probe</h1><p class=\\\"tag\\\">Readable CSS and cascade order preserved</p><p id=\\\"adopted\\\">Adopted stylesheet stays active</p><button onclick=\\\"document.body.dataset.unsafe='yes'\\\">Captured button</button></article><script>document.querySelector('#disabled').sheet.disabled=true; const sheet=new CSSStyleSheet();sheet.replaceSync('#adopted { font-weight:700;color:rgb(25,80,170) }');document.adoptedStyleSheets=[sheet];</script></body></html>\",\"styles\":[{\"css\":\"body { font: 20px sans-serif; background: rgb(238, 243, 248); color: rgb(24, 48, 71); padding: 48px; }\\n.card { padding: 32px; background: white; border: 3px solid rgb(22, 140, 96); border-radius: 12px; }\\n.tag { color: rgb(22, 140, 96); }\",\"baseURI\":\"http://127.0.0.1:60651/index.html\",\"owner\":0},{\"css\":\"@media print {.card { display: none; }}\",\"baseURI\":\"http://127.0.0.1:60651/index.html\",\"owner\":1},{\"css\":\"#adopted { font-weight: 700; color: rgb(25, 80, 170); }\",\"baseURI\":\"http://127.0.0.1:60651/index.html\",\"owner\":null}],\"inaccessible_stylesheets\":[]}"
+help[1]:
+  Run `chrome-devtools-axi snapshot` to see current page state
+
+[exit 0]
+$ python3 bin/fm-lavish-url.py decode-eval
+{"url": "http://127.0.0.1:60651/index.html", "baseURI": "http://127.0.0.1:60651/index.html", "title": "Snapshot stylesheet probe", "html": "<html><head><title>Snapshot stylesheet probe</title><style data-fm-captured-sheet=\"0\">body{font:20px sans-serif;background:#eef3f8;color:#183047;padding:48px}.card{padding:32px;background:white;border:3px solid #168c60;border-radius:12px} .tag{color:#168c60}</style><style id=\"disabled\"></style><style media=\"print\" data-fm-captured-sheet=\"1\">.card{display:none}</style></head><body><article class=\"card\"><h1>Firstmate snapshot probe</h1><p class=\"tag\">Readable CSS and cascade order preserved</p><p id=\"adopted\">Adopted stylesheet stays active</p><button onclick=\"document.body.dataset.unsafe='yes'\">Captured button</button></article><script>document.querySelector('#disabled').sheet.disabled=true; const sheet=new CSSStyleSheet();sheet.replaceSync('#adopted { font-weight:700;color:rgb(25,80,170) }');document.adoptedStyleSheets=[sheet];</script></body></html>", "styles": [{"css": "body { font: 20px sans-serif; background: rgb(238, 243, 248); color: rgb(24, 48, 71); padding: 48px; }\n.card { padding: 32px; background: white; border: 3px solid rgb(22, 140, 96); border-radius: 12px; }\n.tag { color: rgb(22, 140, 96); }", "baseURI": "http://127.0.0.1:60651/index.html", "owner": 0}, {"css": "@media print {.card { display: none; }}", "baseURI": "http://127.0.0.1:60651/index.html", "owner": 1}, {"css": "#adopted { font-weight: 700; color: rgb(25, 80, 170); }", "baseURI": "http://127.0.0.1:60651/index.html", "owner": null}], "inaccessible_stylesheets": []}
+
+[exit 0]
+$ python3 bin/fm-lavish-url.py build
+enhancers: default
+
+[exit 0]
+$ chrome-devtools-axi open http://127.0.0.1:60651/snapshot.html
+page:
+  title: Snapshot stylesheet probe
+  url: "http://127.0.0.1:60651/snapshot.html"
+  refs: 14
+snapshot:
+uid=g9:2_0 RootWebArea "Snapshot stylesheet probe" url="http://127.0.0.1:60651/snapshot.html"
+  uid=g9:2_1 heading "Firstmate snapshot probe" level="1"
+  uid=g9:2_2 "Readable CSS and cascade order preserved"
+  uid=g9:2_3 "Adopted stylesheet stays active"
+  uid=g9:2_4 button "Captured button"
+  uid=g9:2_5 complementary "Lavish URL review"
+    uid=g9:2_6 DisclosureTriangle "Review Â· 127.0.0.1" expandable expanded
+    uid=g9:2_7 "Target: whole page (point at an element to target it)"
+    uid=g9:2_8 button "[Fix Layout]"
+    uid=g9:2_9 button "[Update Text]"
+    uid=g9:2_10 button "[Mobile Bug]"
+    uid=g9:2_11 textbox "Optional note sent with the next chip" multiline
+    uid=g9:2_12 button "Unpin"
+    uid=g9:2_13 status atomic live="polite" relevant="additions text"
+help[4]:
+  Run `chrome-devtools-axi fill @g9:2_11 "text"` to fill the "Optional note sent with the next chip" field
+  Run `chrome-devtools-axi click @g9:2_4` to click the "Captured button" button
+  Run `chrome-devtools-axi scroll down` to scroll down
+  Use `chrome-devtools-axi eval <expr>` for JS expressions. For multi-statement code, pass a function: `eval "() => { ...; return result }"`
+
+[exit 0]
+$ chrome-devtools-axi eval --full
+result: "{\"visible\":\"block\",\"card\":\"rgb(22, 140, 96)\",\"adopted\":\"rgb(25, 80, 170)\",\"disabled\":\"\",\"handler\":null}"
+help[1]:
+  Run `chrome-devtools-axi snapshot` to see current page state
+
+[exit 0]
+$ chrome-devtools-axi screenshot ~/.no-mistakes/evidence/01M96VGEW4GTKRS1NBFYPGV8YV/snapshot-rendered.png
+screenshot: ~/.no-mistakes/evidence/01M96VGEW4GTKRS1NBFYPGV8YV/snapshot-rendered.png
+
+[exit 0]
+$ chrome-devtools-axi stop
+status: stopped
+
+[exit 0]

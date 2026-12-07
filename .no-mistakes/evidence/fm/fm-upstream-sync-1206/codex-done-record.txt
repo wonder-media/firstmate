@@ -1,0 +1,9 @@
+window=primary:fm-code
+backend=tmux
+worktree={run-worktree}/.c/project
+project={run-worktree}/.c/project
+kind=ship
+mode=local-only
+harness=codex
+
+local_done_head=82f3268ef192274fa626def14357165f385eb6ed

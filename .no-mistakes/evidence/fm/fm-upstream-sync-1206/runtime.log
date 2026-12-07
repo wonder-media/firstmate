@@ -1,0 +1,93 @@
+$ bash bin/fm-lab-home.sh create {run-worktree}/.l
+{run-worktree}/.l
+
+[exit 0]
+$ tmux -L fm-lab new-session -d -s primary -x 120 -y 40 -c {run-worktree} -e FM_HOME={run-worktree}/.l agy
+
+[exit 0]
+$ tmux -L fm-lab capture-pane -p -t primary -S -100
+
+     ▄▀▀▄
+    ▀▀▀▀▀▀
+   ▀▀▀▀▀▀▀▀
+  ▄▀▀    ▀▀▄
+ ▄▀▀      ▀▀▄
+
+ Welcome to the Antigravity CLI. You are currently not signed in.
+
+ Select login method:
+ > 1. Google OAuth
+   2. Use a Google Cloud project
+
+   ↑/↓ Navigate · enter Select
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[exit 0]
+$ tmux -L fm-lab new-window -d -n fm-mate -c {run-worktree} /bin/sh
+
+[exit 0]
+$ tmux -L fm-lab display-message -p -t primary:fm-mate #{pane_id}
+%1
+
+[exit 0]
+$ tmux -L fm-lab display-message -p -t primary:fm-mate #{socket_path}
+{run-worktree}/.l/tmux/tmux-501/fm-lab
+
+[exit 0]
+$ bash bin/fm-control.sh mate dormant
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.l
+error: secondmate mate still has in-flight work in {run-worktree}/.l/mate-home/state (child.meta); let that home finish before making it dormant
+
+[exit 1]
+$ bash bin/fm-control.sh mate dormant
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.l
+dormant mate exit=already-stopped marker={run-worktree}/.l/state/mate.dormant worktree={run-worktree}/.l/mate-home
+
+[exit 0]
+$ bash bin/fm-control.sh mate dormant
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.l
+already-dormant mate marker={run-worktree}/.l/state/mate.dormant worktree={run-worktree}/.l/mate-home
+
+[exit 0]
+$ bash bin/fm-watch.sh
+signal: {run-worktree}/.l/state/probe.status
+
+[exit 0]
+$ bash bin/fm-wake-drain.sh
+1796601319	2	signal	probe.status	signal: {run-worktree}/.l/state/probe.status
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 98704.1796601319.K5iv06
+wake annotation: latest wake-EVENT observed at drain, not current state: probe.status: blocked [key=release]: synthetic release approval required
+OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+probe [key=release] blocked: synthetic release approval required
+OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+
+[exit 0]
+$ tmux -L fm-lab kill-server
+
+[exit 0]

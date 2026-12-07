@@ -1,0 +1,6 @@
+v1
+id=mate
+set_at=2026-12-06T23:55:16Z
+reason=explicit control-plane request
+pending_tracked_sync=1
+pending_inherited_material=1

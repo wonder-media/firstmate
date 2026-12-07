@@ -1,0 +1,34 @@
+$ bash bin/fm-lab-home.sh create {run-worktree}/.a
+{run-worktree}/.a
+
+[exit 0]
+$ tmux -L fm-lab new-session -d -s primary -x 120 -y 40 -c {run-worktree} -e FM_HOME={run-worktree}/.a agy
+
+[exit 0]
+$ tmux -L fm-lab display-message -p -t primary #{pane_pid}
+9155
+
+[exit 0]
+$ ps -p 9155 -o pid=,comm=
+ 9155 agy
+
+[exit 0]
+$ bash -c . bin/fm-wake-lib.sh; . bin/fm-session-lock-lib.sh; fm_session_pid_identity "$1" _ 9155
+Sun Dec  6 23:57:48 2026     agy
+
+[exit 0]
+$ bash -c exec 8<<<synthetic-disposable-secret; . bin/fm-wake-lib.sh; . bin/fm-session-lock-lib.sh; fm_session_lock_agy_delegate_adopt; if fm_session_lock_agy_delegate "$FM_HOME/state" "$FM_AGY_SESSION_OWNER_PID"; then echo accepted; else echo rejected; exit 1; fi
+accepted
+
+[exit 0]
+$ bash -c exec 8<<<wrong-secret; . bin/fm-wake-lib.sh; . bin/fm-session-lock-lib.sh; fm_session_lock_agy_delegate_adopt; if fm_session_lock_agy_delegate "$FM_HOME/state" "$FM_AGY_SESSION_OWNER_PID"; then echo accepted; else echo rejected; exit 1; fi
+rejected
+
+[exit 1]
+$ bash -c exec 8<<<synthetic-disposable-secret; . bin/fm-wake-lib.sh; . bin/fm-session-lock-lib.sh; fm_session_lock_agy_delegate_adopt; if fm_session_lock_agy_delegate "$FM_HOME/state" "$FM_AGY_SESSION_OWNER_PID"; then echo accepted; else echo rejected; exit 1; fi
+rejected
+
+[exit 1]
+$ tmux -L fm-lab kill-server
+
+[exit 0]
