@@ -30,9 +30,14 @@
 #
 # The rewaker stands down, stopping only its own tracked arm child, as soon as
 # the recorded lock owner changes or dies, away mode starts, config/agy-async is
-# removed, the supervision need vanishes with state/.wake-queue empty, the
-# channel moves to another conversation, or a newer rewaker claims
-# state/.agy-rewake.pid. It releases that pidfile before each send attempt so a
+# removed, the channel moves to another conversation, or a newer rewaker claims
+# state/.agy-rewake.pid. Vanished supervision need with state/.wake-queue empty
+# stops a plain watcher arm, but a running supervision host is allowed to finish:
+# its actionable close still needs delivery even when its turn retired the last
+# task and acknowledged the last wake. Delivery retries retain that distinction;
+# session ownership, not remaining work, governs them. No new cycle starts once
+# both supervision need and queued wakes are absent.
+# It releases that pidfile before each send attempt so a
 # handling turn's Stop hook can start the next cycle immediately on success.
 # Failed or timed-out sends retry up to FM_AGY_REWAKE_SEND_RETRIES times
 # (default 3) with linear backoff
