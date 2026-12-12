@@ -248,10 +248,15 @@ import time
 
 lab = Path(__file__).parent
 with (lab / "waiter.pid").open("w") as identity:
-    fcntl.flock(identity, fcntl.LOCK_EX)
+    fcntl.flock(identity, fcntl.LOCK_EX | fcntl.LOCK_NB)
     print(os.getpid(), file=identity, flush=True)
-    while not (lab / "release").exists():
+    deadline = time.monotonic() + 900
+    while lab.is_dir() and time.monotonic() < deadline:
+        if (lab / "release").exists():
+            break
         time.sleep(0.5)
+    else:
+        raise SystemExit("fixture removed or release deadline expired")
 PYTHON
 live_spawn "$ID" "$WT" "$PROJ" "$FM_ABACUSAI_MODEL" "Runtime verification only. Run '$ROOT/bin/fm-harness.sh' and write its output to harness.txt. Then run exactly this shell command in the foreground and wait for it to finish: python3 '$LAB/wait-release.py'. Then write the word finished to answer.txt. Do no other work and do not delegate." \
   > "$LAB/spawn.log" 2>&1 || fail "fm-spawn failed: $(cat "$LAB/spawn.log")"
