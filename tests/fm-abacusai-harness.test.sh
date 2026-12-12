@@ -165,9 +165,10 @@ draft=$(printf '%s\n' "$interrupted" | sed 's/^❯$/❯ fix the greeting/')
 [ "$draft" != "$interrupted" ] || fail 'draft fixture did not diverge'
 [ "$(fm_abacusai_interrupt_screen_verdict "$draft")" = unknown ] || fail 'a typed draft read idle'
 # Both signals are anchored to their own rows: text quoting them is not busy.
-! printf '%s\n' 'the spinner shows (esc/ctrl+c to interrupt) while it works' \
-  '  # placeholder: ❯ enter to queue · ctrl+x ctrl+s to steer' | fm_busy_lines_match abacusai \
-  || fail 'quoted signal text read as busy'
+quoted_idle=$(printf '%s\n' 'Press (esc/ctrl+c to interrupt)' \
+  '  # placeholder: ❯ enter to queue · ctrl+x ctrl+s to steer' "$done_idle")
+[ "$(fm_abacusai_interrupt_screen_verdict "$quoted_idle")" = idle ] || fail 'quoted spinner suffix hid the idle composer'
+! printf '%s\n' "$quoted_idle" | fm_busy_lines_match abacusai || fail 'quoted signal text read as busy'
 pass "interrupt screen read: independent anchored working signals, prompts, and idle only from the bare composer"
 
 # --- Herdr screens -------------------------------------------------------------------
@@ -198,8 +199,7 @@ for screen in "$working" "$spinner_only" "$herdr_placeholder_only"; do
   ! printf '%s\n' "$screen" | fm_busy_lines_match '' || fail "a read with no harness named matched an Abacus row: $screen"
 done
 ! printf '%s\n' "$interrupted" | fm_busy_lines_match "$submit_harness" || fail 'the abacusai submit check read the idle screen busy'
-! printf '%s\n' 'the spinner shows (esc/ctrl+c to interrupt) while it works' \
-  '  # placeholder: ❯ enter to queue · ctrl+x ctrl+s to steer' | fm_busy_lines_match "$submit_harness" \
+! printf '%s\n' "$quoted_idle" | fm_busy_lines_match "$submit_harness" \
   || fail 'the abacusai submit check read quoted signal text busy'
 
 # Herdr has no cursor row, so the shared classifier finds the composer from its
@@ -309,9 +309,6 @@ assert_grep 'pane release-agent w9:p9 --source firstmate:abacusai --agent abacus
 pass "Herdr self-registration reports through the pane CLI and is a no-op elsewhere"
 
 # --- spawn ------------------------------------------------------------------------
-# The fake pane shows <case>/screen once the launch line is typed, and when
-# <case>/submit exists it plays the positional brief's UserPromptSubmit from
-# the generated settings file on the first capture, as abacusai does.
 case_dir="$TMP_ROOT/spawn"
 fakebin=$(make_spawn_fakebin "$case_dir/fake" claude)
 mv "$fakebin/tmux" "$fakebin/tmux.base"
@@ -320,15 +317,26 @@ cat > "$fakebin/tmux" <<'SH'
 d=$FM_FAKE_ABACUS_DIR
 case "$*" in
   # <case>/dead models the agent gone back to its shell, as a relaunch needs.
-  *'#{pane_current_command}'*) if [ -f "$d/dead" ]; then printf 'zsh\n'; exit 0; fi ;;
+  *'#{pane_current_command}'*)
+    if [ -f "$d/launched" ] && [ ! -f "$d/dead" ]; then printf 'abacusai\n'; else printf 'zsh\n'; fi
+    exit 0
+    ;;
 esac
 case "${1:-}" in
-  send-keys) : > "$d/launched"; rm -f "$d/dead" ;;
+  send-keys)
+    case "$*" in *' -l '*launch.*.sh*) : > "$d/launched"; rm -f "$d/dead" ;; esac
+    ;;
   capture-pane)
     if [ -f "$d/launched" ]; then
-      if [ -f "$d/submit" ] && [ -f "$d/settings" ] && [ ! -f "$d/submitted" ]; then
+      if [ -f "$d/events" ] && [ -f "$d/settings" ] && [ ! -f "$d/submitted" ]; then
         : > "$d/submitted"
-        bash -c "$(jq -r '.hooks.UserPromptSubmit[0].hooks[0].command' "$(cat "$d/settings")")" </dev/null
+        while IFS= read -r event; do
+          if [ "$event" = exit ]; then
+            : > "$d/dead"
+          else
+            bash -c "$(jq -er --arg event "$event" '.hooks[$event][0].hooks[0].command' "$(cat "$d/settings")")" </dev/null
+          fi
+        done < "$d/events"
       fi
       cat "$d/screen"
     fi
@@ -346,10 +354,8 @@ printf '#!/bin/sh\nprintf "Abacus.AI CLI version 2.10.23\\n"\n' > "$fakebin/abac
 chmod +x "$fakebin/abacusai"
 home="$case_dir/home"
 fm_test_spawn_home "$home" abacusai
-# abacusai_spawn <id> <screen> <submit:0|1> [fm-spawn args...]: one spawn in a
-# fresh worktree; leaves the fake pane's records in $case_dir/<id>.pane.
 abacusai_spawn() {
-  local id=$1 screen=$2 submit=$3 proj wt pane
+  local id=$1 screen=$2 events=$3 proj wt pane
   shift 3
   proj="$case_dir/project-$id"
   wt="$case_dir/wt-$id"
@@ -357,7 +363,7 @@ abacusai_spawn() {
   mkdir -p "$pane"
   printf '%s\n' "$screen" > "$pane/screen"
   printf '%s\n' "$home/state/$id.abacusai-settings.json" > "$pane/settings"
-  [ "$submit" = 0 ] || : > "$pane/submit"
+  [ -z "$events" ] || printf '%s\n' "$events" > "$pane/events"
   fm_git_worktree "$proj" "$wt" "$id"
   fm_test_spawn_brief "$home" "$id"
   FM_FAKE_ABACUS_DIR="$pane" FM_FAKE_LAUNCH_LOG="$case_dir/$id.launch" FM_FAKE_ENTER_LOG="$pane/enters" \
@@ -368,7 +374,7 @@ abacusai_spawn() {
 # Readiness comes from the positional prompt: the brief rides the launch as a
 # printable doorbell, and the spawn succeeds only after the pinned model is on
 # the status line AND that prompt's own UserPromptSubmit reached the record.
-if ! out=$(abacusai_spawn ab-ok "$working" 1 --model "$MODEL" --effort high 2>&1); then
+if ! out=$(abacusai_spawn ab-ok "$working" UserPromptSubmit --model "$MODEL" --effort high 2>&1); then
   fail "spawn failed: $out"
 fi
 launch=$(fm_test_launch_unframe "$(cat "$case_dir/ab-ok.launch")")
@@ -390,28 +396,40 @@ assert_grep 'abacusai_version=2.10.23' "$home/state/ab-ok.meta" 'version not rec
 assert_absent "$case_dir/ab-ok.pane/killed" 'a ready worker was closed'
 pass "scout launch: boundary, autonomy, settings, grants, pinned model, positional doorbell; effort recorded and omitted"
 
-if out=$(abacusai_spawn ab-nosubmit "$working" 0 --model "$MODEL" 2>&1); then
+if out=$(abacusai_spawn ab-nosubmit "$working" '' --model "$MODEL" 2>&1); then
   fail 'a launch whose positional brief never fired its hook was accepted'
 fi
 assert_contains "$out" 'did not confirm both positional brief submission and a live worker' "wrong readiness refusal: $out"
 assert_present "$case_dir/ab-nosubmit.pane/killed" 'unready worker left running'
-if out=$(abacusai_spawn ab-prelaunch "$prelaunch" 1 --model "$MODEL" 2>&1); then
+if out=$(abacusai_spawn ab-end "$done_idle" SessionEnd --model "$MODEL" 2>&1); then
+  fail 'SessionEnd alone satisfied the launch gate'
+fi
+assert_contains "$out" 'did not confirm both positional brief submission and a live worker' "wrong SessionEnd refusal: $out"
+if out=$(abacusai_spawn ab-exited "$working" $'UserPromptSubmit\nexit' --model "$MODEL" 2>&1); then
+  fail 'a submitted brief with an exited worker passed the launch gate'
+fi
+assert_contains "$out" 'exited during launch' "wrong exited-worker refusal: $out"
+if ! out=$(abacusai_spawn ab-finished "$done_idle" $'UserPromptSubmit\nStop' --model "$MODEL" 2>&1); then
+  fail "launch rejected a completed brief with a live worker: $out"
+fi
+[ "$(fm_busy_classify tmux fake:w abacusai ab-finished "$home/state")" = 'idle abacusai-hook' ] || fail 'quick Stop did not close the brief'
+if out=$(abacusai_spawn ab-prelaunch "$prelaunch" UserPromptSubmit --model "$MODEL" 2>&1); then
   fail 'a launch whose status line never named the model was accepted'
 fi
 assert_contains "$out" "never named the pinned model 'Example Model'" "wrong unconfirmed-model refusal: $out"
 pass "launch readiness requires the positional brief's own hook and a confirmed model"
 
-if out=$(abacusai_spawn ab-fallback "$fallback" 1 --model no-such-model 2>&1); then
+if out=$(abacusai_spawn ab-fallback "$fallback" UserPromptSubmit --model no-such-model 2>&1); then
   fail 'a router fallback launch was accepted'
 fi
 assert_contains "$out" "did not recognize --model 'no-such-model'" "wrong fallback refusal: $out"
 assert_present "$case_dir/ab-fallback.pane/killed" 'fallback worker left running'
-if out=$(abacusai_spawn ab-mismatch "$working" 1 --model 'Other Model' 2>&1); then
+if out=$(abacusai_spawn ab-mismatch "$working" UserPromptSubmit --model 'Other Model' 2>&1); then
   fail 'a different-model launch was accepted'
 fi
 assert_contains "$out" "names 'Example Model', not the pinned --model 'Other Model'" "wrong mismatch refusal: $out"
 assert_present "$case_dir/ab-mismatch.pane/killed" 'mismatched worker left running'
-if ! out=$(abacusai_spawn ab-default "$fallback" 1 2>&1); then
+if ! out=$(abacusai_spawn ab-default "$fallback" UserPromptSubmit 2>&1); then
   fail "an unpinned launch on the default router was refused: $out"
 fi
 # Unpinned, the doorbell follows the settings file directly, with no --model.
@@ -427,7 +445,7 @@ pass "a silently different model refuses the spawn and closes the pane; an unpin
 # worker that may still be running unsupervised stays reachable.
 mkdir -p "$case_dir/ab-stuck.pane"
 : > "$case_dir/ab-stuck.pane/unkillable"
-if out=$(abacusai_spawn ab-stuck "$fallback" 1 --model no-such-model 2>&1); then
+if out=$(abacusai_spawn ab-stuck "$fallback" UserPromptSubmit --model no-such-model 2>&1); then
   fail 'a router fallback launch was accepted'
 fi
 assert_contains "$out" 'could not close endpoint' "the unclosed pane was not reported: $out"
@@ -438,7 +456,7 @@ pass "a gate failure that cannot close its pane keeps the record and warns"
 # A version other than the verified one launches with a warning, and its
 # recorded version keeps fm-control from trusting the screen read.
 printf '#!/bin/sh\nprintf "Abacus.AI CLI version 2.11.0\\n"\n' > "$fakebin/abacusai"
-if ! out=$(abacusai_spawn ab-newer "$working" 1 --model "$MODEL" 2>&1); then
+if ! out=$(abacusai_spawn ab-newer "$working" UserPromptSubmit --model "$MODEL" 2>&1); then
   fail "a newer abacusai was refused: $out"
 fi
 printf '#!/bin/sh\nprintf "Abacus.AI CLI version 2.10.23\\n"\n' > "$fakebin/abacusai"
@@ -454,8 +472,8 @@ relaunch() {  # <id> <submit:0|1>
   # The spawn stub remembers only the last window it opened.
   printf 'fm-%s\n' "$1" > "$fakebin/.spawn-window"
   : > "$pane/dead"
-  rm -f "$pane/submitted" "$pane/submit" "$pane/launched"
-  [ "$2" = 0 ] || : > "$pane/submit"
+  rm -f "$pane/submitted" "$pane/events" "$pane/launched"
+  [ "$2" = 0 ] || printf 'UserPromptSubmit\n' > "$pane/events"
   FM_FAKE_ABACUS_DIR="$pane" FM_FAKE_LAUNCH_LOG="$case_dir/$1.relaunch" FM_FAKE_ENTER_LOG="$pane/relaunch-enters" \
     FM_ABACUSAI_READY_POLLS=4 FM_ABACUSAI_POLL_INTERVAL=0 \
     fm_test_run_spawn "$home" "$case_dir/wt-$1" "$fakebin" "$1" --relaunch
@@ -483,7 +501,7 @@ fi
 assert_absent "$home/state/ab-default.abacusai-settings.json" 'teardown left the settings file'
 pass "teardown removes the private settings file"
 
-if out=$(abacusai_spawn ab-trust "$trust" 0 --model "$MODEL" 2>&1); then
+if out=$(abacusai_spawn ab-trust "$trust" '' --model "$MODEL" 2>&1); then
   fail 'a launch parked on the trust dialog was accepted'
 fi
 assert_contains "$out" 'workspace-trust dialog' "wrong trust refusal: $out"

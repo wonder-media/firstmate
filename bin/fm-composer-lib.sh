@@ -513,7 +513,7 @@ FM_DELIVERY_CORTEX_BUSY_REGEX_DEFAULT='\(esc to interrupt\)|Type to queue messag
 # interrupt check reads these same two signals through fm_busy_lines_match.
 # They are not part of the harness-less union above: a tmux submit to an
 # abacusai pane names the harness instead (fm_tmux_submit_busy_harness).
-FM_DELIVERY_ABACUSAI_BUSY_REGEX_DEFAULT='\(esc/ctrl\+c to interrupt\)[[:space:]]*$|^[[:space:]]*❯[[:space:]]+enter to queue · (ctrl\+x ctrl\+s|ctrl\+enter) to steer[[:space:]]*$'
+FM_DELIVERY_ABACUSAI_BUSY_REGEX_DEFAULT='^[[:space:]]*↑[[:space:]]+[[:alpha:]]+\.\.\.[[:space:]]+[0-9]+s[[:space:]]+\(esc/ctrl\+c to interrupt\)[[:space:]]*$|^[[:space:]]*❯[[:space:]]+enter to queue · (ctrl\+x ctrl\+s|ctrl\+enter) to steer[[:space:]]*$'
 # Command Code 1.74.1 renders one status row while a turn runs, for example
 # ` ○ Contemplificating…  esc to interrupt • 2s • ↓ 41`: the `esc to interrupt`
 # token and the bullet-framed elapsed cell are independent delivery signals, and
