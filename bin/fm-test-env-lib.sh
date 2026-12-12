@@ -37,6 +37,7 @@ fm_test_env_canonical_dir() {
 # needs its login. A new fm_live_gate variable must be added here, or the
 # isolation boundary removes it and the guard can never be turned on.
 FM_TEST_ENV_LIVE_SWITCHES='
+  FM_ABACUSAI_SIGNALS_LIVE
   FM_AFK_PI_HERDR_E2E
   FM_AGY_PRIMARY_LIVE
   FM_AGY_PRIMARY_LIVE_E2E
@@ -114,6 +115,8 @@ FM_TEST_ENV_LIVE_SWITCHES='
 # but never grant the inherited HOME. FM_FAKE_LIVE and FM_FAKE_ALT_LIVE are
 # tests/fm-live-gate.test.sh's stand-in gate variables.
 FM_TEST_ENV_RETAINED_SWITCHES='
+  FM_ABACUSAI_BACKEND
+  FM_ABACUSAI_MODEL
   FM_AGY_BIN
   FM_AGY_LIVE_MODEL
   FM_BOARD_BROWSER_SIZE

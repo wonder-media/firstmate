@@ -34,8 +34,7 @@ REAL_PATH=$PATH
 AB_VERSION=$(ABACUS_AUTO_UPDATE=off abacusai --version 2>/dev/null | sed -n 's/^Abacus\.AI CLI version //p' | head -n 1)
 VERSION="abacusai ${AB_VERSION:-of unknown version} on $BACKEND"
 TRUST_FILE="$HOME/.abacusai/trusted-workspaces.json"
-LAB=$(mktemp -d "${TMPDIR:-/tmp}/ab.XXXXXX")
-LAB=$(cd "$LAB" && pwd -P)
+LAB=$(fm_test_tmproot ab) || fail 'could not allocate Abacus lab directory'
 LAB_SESSION=
 LAB_PROVISIONED=0
 REAL_TMUX=
@@ -52,11 +51,14 @@ cleanup() {
       status=1
     }
   fi
-  chmod -R u+w "$LAB" >/dev/null 2>&1 || true
-  rm -rf "$LAB"
+  fm_test_cleanup
   exit "$status"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+trap 'exit 131' QUIT
 fail() { printf 'not ok - %s: %s\n' "$VERSION" "$1" >&2; exit 1; }
 # shellcheck source=bin/fm-busy-lib.sh
 . "$ROOT/bin/fm-busy-lib.sh"
