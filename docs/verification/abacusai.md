@@ -264,7 +264,7 @@ The interrupt read is a rendered-screen reading, because abacusai fires no hook 
 It lives in one named function, `fm_abacusai_interrupt_screen_verdict` in [`fm-abacusai-lib.sh`](../../bin/fm-abacusai-lib.sh), pinned to `FM_ABACUSAI_SCREEN_VERSION=2.10.23` against the `abacusai_version=` the spawn records.
 It reads two independent working signals, each anchored to its row: a spinner row ending `(esc/ctrl+c to interrupt)`, and the working composer row `❯ enter to queue · <chord> to steer`.
 It calls a turn idle only when neither is on screen and the row directly under the status line is the bare `❯` of an empty composer, so a layout that hides both signals reads `unknown`, not idle.
-Only `bin/fm-control.sh` calls it, only after its own Escape, and only on the pinned version; on any other version, or when the read is not idle within the settle window, the record becomes `unknown`, unless the agent's own `Stop` already closed it.
-The write carries `--if-seq`. A newer non-busy hook or a queued prompt’s `UserPromptSubmit` supersedes the interrupt even if the screen still looks idle. Only a late `PostToolUse` after an idle read permits one retry. The retry closes the record only if a fresh read is idle and the sequence still matches. Otherwise the newer event wins and the control plane reports `screen=superseded`.
+Only `bin/fm-control.sh` calls it, after its own Escape and only on the pinned version.
+See [interrupt handling](../agent-control.md#verbs) for how the control plane reconciles the reading with concurrent hook events and reports write failures.
 The spawn's model confirmation also reads the status line, but it only refuses, so a changed status line stops spawns rather than misreading a worker.
 Retire the debt when abacusai emits a hook for an interrupted turn, and refresh the pin only after rerunning the interrupt checks above, or the live guard, on the new version.
