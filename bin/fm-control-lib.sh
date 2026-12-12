@@ -235,11 +235,11 @@ fm_control_interrupt_hazard_signal() {  # <harness>
     devin) printf '%s' 'Revert to step:|↵ revert' ;;
     commandcode) printf '%s' 'Select a checkpoint to restore your session|Press Enter to select · Esc to cancel' ;;
     # abacusai opens its Rewind picker on a second Escape on an idle, empty
-    # composer, where Enter can restore code; it is recognized by its `Rewind
-    # to an earlier point` title or its `Enter choose · Esc cancel` footer, and
+    # composer, where Enter can restore code; it is recognized by its
+    # navigation footer, and
     # one Escape closes it (verified live, abacusai 2.10.23). A single press
     # can only pair with a stray earlier Escape, which this check covers.
-    abacusai) printf '%s' 'Rewind to an earlier point|Enter choose · Esc cancel' ;;
+    abacusai) printf '%s' '^[[:space:]]*↑/↓ select · Enter choose · Esc cancel[[:space:]]*$' ;;
     # polytoken's interrupt rides the REST API, never keys, so no key can open
     # a hazard surface on its path; the /quit exit opens only the slash palette,
     # where Enter accepts the preselected /quit row (verified live).

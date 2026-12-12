@@ -449,7 +449,7 @@ abacusai_case() {  # <name> <version> <screen-rows...>
 
 test_abacusai_interrupt_settles_busy_from_pinned_screen() {
   local dir out gen status_row='────────────── Example Model • /work/project'
-  dir=$(abacusai_case abacusai-idle 2.10.23 '◌ 1 abandoned (ctrl+o to expand)' '● Interrupted by user' "$status_row" '❯' '────')
+  dir=$(abacusai_case abacusai-idle 2.10.23 ' Rewind to an earlier point' ' ↑/↓ select · Enter choose · Esc cancel' '● Interrupted by user' "$status_row" '❯' '────')
   out=$(run_control "$dir" t1 interrupt) || fail "abacusai interrupt failed: $out"
   assert_contains "$out" 'cancel=unconfirmed screen=idle' 'abacusai interrupt did not report the screen read'
   assert_grep 'state=idle source=abacusai-screen event=interrupt' "$dir/home/state/t1.busy-state" 'interrupted abacusai turn stayed busy'

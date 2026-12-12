@@ -296,6 +296,13 @@ fm_hclab_check_tripwire() { # <session>
     fm_hclab_error "missing fleet-state roots record for '$name'; refusing unverified teardown"
     return 1
   }
+  if [ ! -e "$live_file" ] && [ ! -L "$live_file" ]; then
+    if (set -o pipefail; fm_hclab_fleet_state_recorded "$roots_file" /dev/null | cmp -s "$tripwire" -); then
+      return 0
+    fi
+    fm_hclab_error "FLEET-STATE TRIPWIRE FAILED: cannot verify an identical complete snapshot for '$name'"
+    return 1
+  fi
   [ -f "$live_file" ] || {
     fm_hclab_error "missing live-session record for '$name'; refusing unverified teardown"
     return 1

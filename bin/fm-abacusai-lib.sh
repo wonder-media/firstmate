@@ -174,10 +174,16 @@ fm_abacusai_idle_composer() {  # <plain-screen>
   [ -n "$line" ] && [ "${line##*$'\t'}" = '❯' ]
 }
 
+fm_abacusai_dialog_rows() {
+  local status
+  status=$(_fm_abacusai_status_line "$1")
+  printf '%s\n' "$1" | awk -v row="${status%%$'\t'*}" 'NR > row + 0'
+}
+
 # fm_abacusai_trust_dialog <plain-screen>: true when the workspace-trust
 # dialog is on screen. Either of two of its own rows is enough.
 fm_abacusai_trust_dialog() {  # <plain-screen>
-  printf '%s\n' "$1" | grep -Eq 'Trust the files in this folder\?|Only trust folders whose files you wrote or reviewed\.'
+  fm_abacusai_dialog_rows "$1" | grep -Eq '^[[:space:]]*(◆[[:space:]]+Trust the files in this folder\?|│[[:space:]]+Only trust folders whose files you wrote or reviewed\.)[[:space:]]*$'
 }
 
 # fm_abacusai_launch_verdict <plain-screen> [pinned-model]: what the spawn gate
@@ -195,11 +201,12 @@ fm_abacusai_launch_verdict() {  # <plain-screen> [pinned-model]
     printf 'trust-dialog'
     return 0
   fi
-  if [ -n "$pinned" ] && printf '%s\n' "$screen" | grep -Fq 'not found. Using default:'; then
+  shown=$(fm_abacusai_status_model "$screen")
+  if [ -n "$pinned" ] && [ "$shown" != "$pinned" ] &&
+    printf '%s\n' "$screen" | grep -Fxq "● Model \"$pinned\" not found. Using default: ROUTE_LLM."; then
     printf 'model-fallback'
     return 0
   fi
-  shown=$(fm_abacusai_status_model "$screen")
   if [ -z "$shown" ]; then
     printf 'pending'
   elif [ -z "$pinned" ] || [ "$shown" = "$pinned" ]; then
@@ -233,7 +240,7 @@ fm_abacusai_interrupt_screen_verdict() {  # <plain-screen>
     printf 'working'
     return 0
   fi
-  if printf '%s\n' "$screen" | grep -Eq 'esc reject[[:space:]]*$|Yes, run command|Rewind to an earlier point|Enter choose · Esc cancel'; then
+  if fm_abacusai_dialog_rows "$screen" | grep -Eq "$(fm_control_interrupt_hazard_signal abacusai)|^[[:space:]]*↑↓ navigate[[:space:]]+enter select[[:space:]]+tab add note[[:space:]]+esc reject[[:space:]]*$"; then
     printf 'prompt'
     return 0
   fi

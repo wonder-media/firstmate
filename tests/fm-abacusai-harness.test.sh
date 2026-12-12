@@ -121,6 +121,10 @@ trust=$(printf '%s\n' '│' '▲  /work/project' '│  1 setting' '│' '│  Se
   || fail 'trust dialog lost when its question changed'
 [ "$(fm_abacusai_launch_verdict "${trust//Only trust folders/Trust folders}" "$MODEL")" = trust-dialog ] \
   || fail 'trust dialog lost when its warning changed'
+dialog_transcript=$(printf '%s\n' "$rewind" "$permission" "$trust" "● Model \"$MODEL\" not found. Using default: ROUTE_LLM." "$done_idle")
+[ "$(fm_abacusai_launch_verdict "$dialog_transcript" "$MODEL")" = "ready $MODEL" ] || fail 'quoted diagnostics rejected the confirmed model'
+[ "$(fm_abacusai_interrupt_screen_verdict "$dialog_transcript")" = idle ] || fail 'quoted dialog rows hid the idle composer'
+[ "$(fm_abacusai_launch_verdict "$fallback" 'Other Model')" = 'model-mismatch RouteLLM' ] || fail 'fallback diagnostic matched a different request'
 pass "launch verdicts: trust dialog, router fallback, model mismatch, confirmation, and pending"
 
 # The version-pinned interrupt read: two independent working signals, either

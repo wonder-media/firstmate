@@ -517,6 +517,7 @@ refuse_blocking_prompt() {  # <dialog-name>
 rendered_matches() {  # <ere>
   local screen
   screen=$(fm_backend_visible_capture "$BACKEND" "$T" "$LABEL" 2>/dev/null) || return 1
+  if [ "$HARNESS" = abacusai ]; then screen=$(fm_abacusai_dialog_rows "$screen"); fi
   printf '%s\n' "$screen" | grep -Eq -- "$1"
 }
 

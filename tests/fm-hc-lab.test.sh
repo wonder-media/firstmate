@@ -120,6 +120,15 @@ if wait "$child"; then fail 'lab cleanup did not signal its owned session child'
 [ ! -e "$FM_HC_LAB_DIR/fm-hclab-good" ] || fail 'successful teardown retained session'
 printf 'ok - private roots, exclusive sessions, and fail-closed tripwire\n'
 
+bash "$LAB" provision fm-hclab-legacy
+rm "$FM_HC_LAB_DIR/fm-hclab-legacy/fleet-live.txt"
+touch "$XDG_STATE_HOME/herdr-core/terminals.tmp"
+refuse 'FLEET-STATE TRIPWIRE FAILED' bash "$LAB" teardown fm-hclab-legacy
+assert_present "$FM_HC_LAB_DIR/fm-hclab-legacy" 'legacy mismatch removed lab evidence'
+rm "$XDG_STATE_HOME/herdr-core/terminals.tmp"
+bash "$LAB" teardown fm-hclab-legacy
+assert_absent "$FM_HC_LAB_DIR/fm-hclab-legacy" 'identical legacy snapshot prevented teardown'
+
 CI_CLEANUP="$ROOT/bin/fm-hc-ci-cleanup.sh"
 printf 'fm-hclab-preexisting\n' > "$TMP_ROOT/snapshot"
 mkdir -p "$FM_HC_LAB_DIR/fm-hclab-preexisting" "$FM_HC_LAB_DIR/fm-hclab-ci"
