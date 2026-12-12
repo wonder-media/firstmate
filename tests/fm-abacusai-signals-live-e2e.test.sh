@@ -271,6 +271,8 @@ pass "$VERSION: one Escape cancels the turn and the pinned screen read closes th
 #    titled top rule on Herdr is read as the composer's.
 composer=$(FM_COMPOSER_HARNESS=abacusai fm_backend_composer_state "$BACKEND" "$T")
 [ "$composer" = empty ] || fail "the idle composer was not proven empty: $composer"
+gen_before=$(sed -n 's/^busy_gen=//p' "$H/state/$ID.meta")
+[ -n "$gen_before" ] || fail 'the original worker has no recorded busy generation'
 "$ROOT/bin/fm-control.sh" "$ID" exit > "$LAB/exit.log" 2>&1 || fail "exit failed: $(cat "$LAB/exit.log")"
 [ "$(fm_backend_agent_state "$BACKEND" "$T")" = dead ] || fail "/exit did not return to the shell: $(fm_backend_agent_state "$BACKEND" "$T")"
 screen_text "$ID" | grep -q 'abacusai --resume ' || fail 'the exit summary did not print a resume command'
@@ -281,7 +283,6 @@ pass "$VERSION: fm-control exit stops the agent and retires its busy record"
 #     endpoint; it then finishes its turn with nobody watching, and the Stop
 #     hook alone settles the record and raises the turn-ended notification.
 rm -f "$WT/harness.txt" "$WT/answer.txt" "$H/state/$ID.turn-ended"
-gen_before=$(sed -n 's/^busy_gen=//p' "$H/state/$ID.meta")
 "$ROOT/bin/fm-control.sh" "$ID" relaunch --note 'The first run was stopped for verification; start the brief again from the top.' \
   > "$LAB/relaunch.log" 2>&1 || fail "relaunch failed: $(cat "$LAB/relaunch.log")"
 [ "$(target_of "$ID")" = "$T" ] || fail "relaunch moved the endpoint: $(target_of "$ID")"

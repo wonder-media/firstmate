@@ -6413,9 +6413,10 @@ abacusai_wait_for_launch() {
       'ready '*) model_ok=1 ;;
     esac
     if [ "$model_ok" = 1 ] && abacusai_turn_started; then
-      case "$(fm_backend_agent_alive "$BACKEND" "$T")" in
-        alive) return 0 ;;
-        dead)
+      case "$BACKEND:$(fm_backend_agent_alive "$BACKEND" "$T")" in
+        *:alive) return 0 ;;
+        herdr:dead) ;;
+        *:dead)
           ABACUSAI_GATE_DETAIL="abacusai exited during launch in window $T"
           return 1
           ;;
