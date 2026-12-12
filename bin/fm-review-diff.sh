@@ -188,12 +188,12 @@ merge_base_with_compare() { # <rev>
 resolve_review_base() {
   local local_rev origin_rev compare_rev mb_local mb_origin
   if fm_mode_publishes "$MODE"; then
-    printf '%s' "origin/$DEFAULT"
+    printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
   local_rev=$(git -C "$WT" rev-parse --verify --quiet "refs/heads/$DEFAULT^{commit}" 2>/dev/null || true)
   if [ -z "$local_rev" ]; then
-    printf '%s' "origin/$DEFAULT"
+    printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
   origin_rev=$(git -C "$WT" rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT^{commit}" 2>/dev/null || true)
@@ -210,7 +210,7 @@ resolve_review_base() {
     return 0
   fi
   if [ -z "$mb_local" ] || git -C "$WT" merge-base --is-ancestor "$mb_local" "$mb_origin" 2>/dev/null; then
-    printf '%s' "origin/$DEFAULT"
+    printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
   echo "note: $DEFAULT and origin/$DEFAULT meet $COMPARE_REF at unrelated commits, so neither is the tighter anchor; anchoring on $DEFAULT" >&2
@@ -221,7 +221,7 @@ if git -C "$PROJ" remote get-url origin >/dev/null 2>&1; then
   # Update the remote-tracking ref itself; a bare single-branch fetch can leave
   # origin/<default> stale on some Git versions and only refresh FETCH_HEAD.
   git -C "$WT" fetch origin "+refs/heads/$DEFAULT:refs/remotes/origin/$DEFAULT" --quiet
-  BASE="origin/$DEFAULT"
+  BASE="refs/remotes/origin/$DEFAULT"
   if [ -e "$CONFIG/spawn-base-primary-checkout" ]; then
     MODE=$(grep '^mode=' "$META" | tail -1 | cut -d= -f2- || true)
     if [ -z "$RECORDED_BASE" ] || [ "$MODE" = local-only ]; then
@@ -237,9 +237,13 @@ fi
 git -C "$WT" rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || { echo "error: base $BASE does not exist in $WT" >&2; exit 1; }
 git -C "$WT" rev-parse --verify --quiet "$COMPARE_REF^{commit}" >/dev/null || { echo "error: compare ref $COMPARE_REF does not resolve in $WT" >&2; exit 1; }
 
-echo "diff base: ${BASE#refs/heads/}"
+case "$BASE" in
+  refs/remotes/*) display_base=${BASE#refs/remotes/} ;;
+  *) display_base=${BASE#refs/heads/} ;;
+esac
+echo "diff base: $display_base"
 if git -C "$WT" diff --quiet "$BASE...$COMPARE_REF" --; then
-  echo "no changes vs ${BASE#refs/heads/}"
+  echo "no changes vs $display_base"
   exit 0
 fi
 

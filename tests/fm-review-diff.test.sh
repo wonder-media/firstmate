@@ -566,6 +566,7 @@ test_opted_in_base_branch_stays_on_origin() {
   git -C "$case_dir/project" commit -qm "local-only hub commit"
   git -C "$case_dir/project" checkout -q main
   plant_task_branch "$case_dir" feature/hub
+  git -C "$case_dir/project" tag origin/feature/hub main
   write_task_meta "$case_dir" "kind=scout" "base_branch=feature/hub"
 
   out=$(run_review_diff "$case_dir" task-x1 --stat 2> "$case_dir/stderr")

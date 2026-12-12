@@ -337,7 +337,8 @@ pass "$VERSION: fm-control exit stops the agent and retires its busy record"
 # 3b. fm-control relaunch starts a replacement from the brief in the same
 #     endpoint; it then finishes its turn with nobody watching, and the Stop
 #     hook alone settles the record and raises the turn-ended notification.
-rm -f "$WT/harness.txt" "$WT/answer.txt" "$H/state/$ID.turn-ended"
+[ ! -e "$WT/answer.txt" ] || fail 'the interrupted worker wrote answer.txt before release'
+rm -f "$WT/harness.txt" "$H/state/$ID.turn-ended"
 "$ROOT/bin/fm-control.sh" "$ID" relaunch --note 'The first run was stopped for verification; start the brief again from the top.' \
   > "$LAB/relaunch.log" 2>&1 || fail "relaunch failed: $(cat "$LAB/relaunch.log")"
 [ "$(target_of "$ID")" = "$T" ] || fail "relaunch moved the endpoint: $(target_of "$ID")"
