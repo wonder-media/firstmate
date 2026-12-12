@@ -43,14 +43,22 @@ LAB_PROVISIONED=0
 REAL_TMUX=
 SOCKET=
 cleanup() {
-  local status=$?
+  local status=$? recovery
   trap - EXIT
   if [ -n "$SOCKET" ]; then
     "$REAL_TMUX" -S "$SOCKET" kill-server >/dev/null 2>&1 || true
   fi
   if [ "$LAB_PROVISIONED" = 1 ]; then
     env PATH="$REAL_PATH" HOME="$REAL_HOME" "$HERDR_LAB_HELPER" teardown "$LAB_SESSION" || {
-      printf 'not ok - could not tear down the Herdr lab session %s\n' "$LAB_SESSION" >&2
+      if recovery=$(mktemp -d /tmp/herdr-recovery.XXXXXXXX) &&
+         mv "$FM_HERDR_LAB_STATE_DIR" "$recovery/state"; then
+        printf 'not ok - Herdr teardown failed for %s; retry with FM_HERDR_LAB_STATE_DIR=%s/state (record %s/state/%s.fleet-state.json)\n' \
+          "$LAB_SESSION" "$recovery" "$recovery" "$LAB_SESSION" >&2
+      else
+        printf 'not ok - could not preserve recovery state for %s; leaving original record at %s/%s.fleet-state.json\n' \
+          "$LAB_SESSION" "$FM_HERDR_LAB_STATE_DIR" "$LAB_SESSION" >&2
+        exit 1
+      fi
       status=1
     }
   fi
