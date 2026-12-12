@@ -231,7 +231,9 @@ fm_abacusai_herdr_report() {
   budget=$((mtime + stale - $(date +%s) - 2))
   [ "$budget" -gt 0 ] || return 0
   [ "$budget" -le 2 ] || budget=2
+  # shellcheck source=bin/fm-timeout-lib.sh
   . "$SCRIPT_DIR/fm-timeout-lib.sh"
+  # shellcheck disable=SC2016 # The child Bash expands its own positional parameters.
   (fm_exec_timed "$budget" 1 bash -c '
     . "$1/fm-backend.sh"
     fm_backend_validate_task_endpoint "$2" "$3" && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] &&
