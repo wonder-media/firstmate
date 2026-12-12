@@ -141,9 +141,9 @@ else
   unset HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID HERDR_SOCKET_PATH HERDR_SESSION
   unset FM_HOME FM_TASK_ID FM_TASK_INBOX FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_CONFIG_OVERRIDE FM_PROJECTS_OVERRIDE
   LAB_SESSION=$("$HERDR_LAB_HELPER" name abacusai-live) || fail 'could not name a Herdr lab session'
-  LAB_PROVISIONED=1
   "$HERDR_LAB_HELPER" provision "$LAB_SESSION" > "$LAB/provision.log" 2>&1 \
     || fail "could not provision the Herdr lab session: $(cat "$LAB/provision.log")"
+  LAB_PROVISIONED=1
   # Every Herdr call, the spawn's own included, goes through the lab helper,
   # which supplies the lab session; a call naming any other session is
   # refused. The caller's HOME locates the lab server even under the spawn
