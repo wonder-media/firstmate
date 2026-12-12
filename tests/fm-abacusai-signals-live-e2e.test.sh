@@ -135,7 +135,14 @@ case "\${1:-}" in
       '#{pane_current_command}'|'#{pane_tty}') exec '$REAL_TMUX' -S '$SOCKET' "\$@" ;;
     esac
     ;;
-  capture-pane) exec '$REAL_TMUX' -S '$SOCKET' capture-pane -p -t "firstmate:fm-\$FM_LIVE_ID" -S -120 ;;
+  capture-pane)
+    shift
+    args=()
+    while [ "\$#" -gt 0 ]; do
+      if [ "\$1" = -t ]; then shift 2; else args+=("\$1"); shift; fi
+    done
+    exec '$REAL_TMUX' -S '$SOCKET' capture-pane -t "firstmate:fm-\$FM_LIVE_ID" "\${args[@]}"
+    ;;
   kill-window) exec '$REAL_TMUX' -S '$SOCKET' kill-window -t "firstmate:fm-\$FM_LIVE_ID" ;;
 esac
 exec "\$(dirname "\$0")/tmux.base" "\$@"
@@ -233,7 +240,20 @@ ID=ab-live
 WT="$LAB/wt"
 PROJ="$LAB/project"
 fm_git_worktree "$PROJ" "$WT" ab-live
-live_spawn "$ID" "$WT" "$PROJ" "$FM_ABACUSAI_MODEL" "Runtime verification only. Run '$ROOT/bin/fm-harness.sh' and write its output to harness.txt. Then run exactly this shell command in the foreground and wait for it to finish: until [ -f '$LAB/release' ]; do sleep 1; done. Then write the word finished to answer.txt. Do no other work and do not delegate." \
+cat > "$LAB/wait-release.py" <<'PYTHON'
+import fcntl
+import os
+from pathlib import Path
+import time
+
+lab = Path(__file__).parent
+with (lab / "waiter.pid").open("w") as identity:
+    fcntl.flock(identity, fcntl.LOCK_EX)
+    print(os.getpid(), file=identity, flush=True)
+    while not (lab / "release").exists():
+        time.sleep(0.5)
+PYTHON
+live_spawn "$ID" "$WT" "$PROJ" "$FM_ABACUSAI_MODEL" "Runtime verification only. Run '$ROOT/bin/fm-harness.sh' and write its output to harness.txt. Then run exactly this shell command in the foreground and wait for it to finish: python3 '$LAB/wait-release.py'. Then write the word finished to answer.txt. Do no other work and do not delegate." \
   > "$LAB/spawn.log" 2>&1 || fail "fm-spawn failed: $(cat "$LAB/spawn.log")"
 grep -q "^abacusai_version=$AB_VERSION$" "$H/state/$ID.meta" || fail "version not recorded: $(grep abacusai_version "$H/state/$ID.meta")"
 recorded_backend=$(sed -n 's/^backend=//p' "$H/state/$ID.meta" | head -n 1)
@@ -268,6 +288,21 @@ pass "$VERSION: gated launch, pinned model, positional brief readiness, identity
 #    version-pinned screen read.
 export FM_HOME="$H"
 unset FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_CONFIG_OVERRIDE FM_PROJECTS_OVERRIDE
+wait_file "$LAB/waiter.pid"
+waiter_running() {
+  python3 - "$LAB/waiter.pid" <<'PYTHON'
+import fcntl
+import sys
+
+with open(sys.argv[1]) as identity:
+    try:
+        fcntl.flock(identity, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)
+sys.exit(3)
+PYTHON
+}
+waiter_running || fail 'the foreground command was not running before Escape'
 "$ROOT/bin/fm-control.sh" "$ID" interrupt > "$LAB/interrupt.log" 2>&1 || fail "interrupt failed: $(cat "$LAB/interrupt.log")"
 grep -q 'screen=idle' "$LAB/interrupt.log" || fail "the screen read did not prove the turn ended: $(cat "$LAB/interrupt.log")"
 [ "$(fm_busy_classify "$BACKEND" "$T" abacusai "$ID" "$H/state")" = 'idle abacusai-screen' ] || fail 'the interrupted turn stayed busy'
@@ -277,7 +312,12 @@ if [ "$BACKEND" = herdr ]; then
   ) || fail 'the interrupted Herdr pane did not report idle'
 fi
 screen_text "$ID" | grep -q 'Interrupted by user' || fail 'one Escape did not cancel the running turn'
-[ ! -e "$WT/answer.txt" ] || fail 'the interrupted turn kept working'
+waiter_status=0
+for _ in $(seq 1 40); do
+  waiter_running || { waiter_status=$?; break; }
+  sleep 0.25
+done
+[ "$waiter_status" = 3 ] || fail "could not confirm exit of foreground command $(cat "$LAB/waiter.pid") after Escape"
 pass "$VERSION: one Escape cancels the turn and the pinned screen read closes the record"
 
 # 3. fm-control exit types /exit into the proven-empty composer, proves the
