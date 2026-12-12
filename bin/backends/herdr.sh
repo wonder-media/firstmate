@@ -3347,10 +3347,11 @@ fm_backend_herdr_send_key() {  # <target> <key>
 
 fm_backend_herdr_capture() {  # <target> <lines>
   fm_backend_herdr_target_ready "$1" || return 1
-  local lines=${2:-200} out
+  local lines=${2:-200}
   case "$lines" in ''|*[!0-9]*) lines=200 ;; esac
-  out=$(fm_backend_herdr_cli "$FM_BACKEND_HERDR_SESSION" pane read "$FM_BACKEND_HERDR_PANE" --source visible 2>/dev/null) || return 1
-  printf '%s' "$out" | tail -n "$lines"
+  ( set -o pipefail
+    fm_backend_herdr_cli "$FM_BACKEND_HERDR_SESSION" pane read "$FM_BACKEND_HERDR_PANE" --source visible 2>/dev/null | tail -n "$lines"
+  )
 }
 
 fm_backend_herdr_visible_capture() {  # <target>

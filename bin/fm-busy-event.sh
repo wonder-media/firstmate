@@ -379,6 +379,14 @@ if [ "$SOURCE" = abacusai-hook ]; then
     stop|stop-failure) fm_abacusai_herdr_report idle ;;
     session-end) fm_abacusai_herdr_report release ;;
   esac
+elif [ "$SOURCE:$EVENT:$NEW_STATE" = abacusai-screen:interrupt:idle ] && [ -n "$IF_SEQ" ] && [ "$USE_CURRENT_GEN" = 0 ]; then
+  . "$SCRIPT_DIR/fm-backend.sh"
+  if fm_backend_validate_task_endpoint "$STATE/$ID.meta" "$ID" 2>/dev/null \
+    && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] && fm_backend_source herdr; then
+    target=$FM_BACKEND_VALIDATED_TARGET
+    FM_BACKEND_HERDR_CALL_TIMEOUT=2 fm_backend_herdr_cli "${target%%:*}" pane report-agent "${target#*:}" \
+      --source firstmate:abacusai --agent abacusai --state idle >/dev/null 2>&1 || true
+  fi
 fi
 lock_release
 exit 0

@@ -315,6 +315,21 @@ assert_grep 'pane release-agent w9:p9 --source firstmate:abacusai --agent abacus
 [ "$(grep -c -- '--state working' "$TMP_ROOT/herdr.calls")" = 2 ] || fail 'a tool use did not report working'
 pass "Herdr self-registration reports through the pane CLI and is a no-op elsewhere"
 
+printf '%s\n' backend=herdr window=lab:w1:p2 endpoint_task_id=worker worktree=/wt project=/project \
+  herdr_session=lab herdr_workspace_id=w1 herdr_tab_id=w1:t1 herdr_pane_id=w1:p2 > "$state/worker.meta"
+seq=$(fm_busy_record_read "$state" worker)
+: > "$TMP_ROOT/herdr.calls"
+PATH="$fakeherdr:$PATH" "$ROOT/bin/fm-busy-event.sh" apply "$state" worker idle --gen "$replacement_gen" \
+  --source abacusai-screen --event interrupt --if-seq "${seq##* }" || fail 'conditional screen close failed'
+[ "$(cat "$TMP_ROOT/herdr.calls")" = 'pane report-agent w1:p2 --source firstmate:abacusai --agent abacusai --state idle --session lab' ] \
+  || fail 'conditional screen close did not settle the recorded Herdr pane'
+
+: > "$TMP_ROOT/herdr.calls"
+rc=0
+PATH="$fakeherdr:$PATH" "$ROOT/bin/fm-busy-event.sh" apply "$state" worker idle --gen "$replacement_gen" \
+  --source abacusai-screen --event interrupt --if-seq "${seq##* }" || rc=$?
+[ "$rc" = 3 ] && [ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'stale screen close changed the Herdr pane'
+
 # --- spawn ------------------------------------------------------------------------
 case_dir="$TMP_ROOT/spawn"
 fakebin=$(make_spawn_fakebin "$case_dir/fake" claude)

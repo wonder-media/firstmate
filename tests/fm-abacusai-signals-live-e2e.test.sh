@@ -256,6 +256,11 @@ unset FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_CONFIG_OVERRIDE FM_
 "$ROOT/bin/fm-control.sh" "$ID" interrupt > "$LAB/interrupt.log" 2>&1 || fail "interrupt failed: $(cat "$LAB/interrupt.log")"
 grep -q 'screen=idle' "$LAB/interrupt.log" || fail "the screen read did not prove the turn ended: $(cat "$LAB/interrupt.log")"
 [ "$(fm_busy_classify "$BACKEND" "$T" abacusai "$ID" "$H/state")" = 'idle abacusai-screen' ] || fail 'the interrupted turn stayed busy'
+if [ "$BACKEND" = herdr ]; then
+  ( set -o pipefail
+    "$LAB/bin/herdr" agent get "${T#*:}" | jq -e '.result.agent.agent_status == "idle"' >/dev/null
+  ) || fail 'the interrupted Herdr pane did not report idle'
+fi
 screen_text "$ID" | grep -q 'Interrupted by user' || fail 'one Escape did not cancel the running turn'
 [ ! -e "$WT/answer.txt" ] || fail 'the interrupted turn kept working'
 pass "$VERSION: one Escape cancels the turn and the pinned screen read closes the record"

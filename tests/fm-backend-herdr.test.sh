@@ -4234,6 +4234,10 @@ test_capture_trims_visible_viewport() {
   [ "$out" = $'two\nthree' ] || fail "bounded capture should use visible output and trim it, got '$out'"
   assert_contains "$(cat "$log")" $'\x1f''--source'$'\x1f''visible' "bounded capture should use visible capture"
   assert_not_contains "$(cat "$log")" $'\x1f''--source'$'\x1f''recent' "bounded capture must not attempt a recent read"
+  printf 'status\n\n\n' > "$resp/2.out"
+  PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" \
+    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_capture default:w1:p2 2' "$ROOT" > "$dir/tail" || fail "blank-row capture failed"
+  printf '\n\n' | cmp - "$dir/tail" || fail "bounded capture lost trailing blank rows"
   pass "fm_backend_herdr_capture: trims the visible pane locally"
 }
 
