@@ -134,6 +134,7 @@ SH
   printf '#!/bin/sh\nexec "%s" -S "%s" "$@"\n' "$REAL_TMUX" "$SOCKET" > "$LAB/bin/tmux"
   chmod +x "$LAB/bin/tmux"
 else
+  export FM_HERDR_LAB_STATE_DIR="$LAB/herdr-state"
   HERDR_LAB_HELPER=${HERDR_LAB_HELPER:-$ROOT/bin/fm-herdr-lab.sh}
   # A pane identity inherited from the caller's own Herdr would place the
   # worker beside it; the lab server's environment becomes every lab pane's,
@@ -150,6 +151,7 @@ else
   # helper's throwaway HOME.
   cat > "$LAB/bin/herdr" <<SH
 #!/usr/bin/env bash
+export FM_HERDR_LAB_STATE_DIR='$FM_HERDR_LAB_STATE_DIR'
 args=("\$@")
 n=\${#args[@]}
 if [ "\$n" -ge 2 ] && [ "\${args[n-2]}" = --session ]; then
