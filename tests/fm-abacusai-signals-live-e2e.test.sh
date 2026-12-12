@@ -40,27 +40,30 @@ TRUST_FILE="$HOME/.abacusai/trusted-workspaces.json"
 LAB=$(fm_test_tmproot fm-ab) || fail 'could not allocate Abacus lab directory'
 LAB_SESSION=
 LAB_PROVISIONED=0
+FM_HERDR_LAB_STATE_DIR=
 REAL_TMUX=
 SOCKET=
 cleanup() {
-  local status=$? recovery
+  local status=$? record
   trap - EXIT
   if [ -n "$SOCKET" ]; then
     "$REAL_TMUX" -S "$SOCKET" kill-server >/dev/null 2>&1 || true
   fi
-  if [ "$LAB_PROVISIONED" = 1 ]; then
-    env PATH="$REAL_PATH" HOME="$REAL_HOME" "$HERDR_LAB_HELPER" teardown "$LAB_SESSION" || {
-      if recovery=$(mktemp -d /tmp/herdr-recovery.XXXXXXXX) &&
-         mv "$FM_HERDR_LAB_STATE_DIR" "$recovery/state"; then
-        printf 'not ok - Herdr teardown failed for %s; retry with FM_HERDR_LAB_STATE_DIR=%s/state (record %s/state/%s.fleet-state.json)\n' \
-          "$LAB_SESSION" "$recovery" "$recovery" "$LAB_SESSION" >&2
+  if [ -n "$FM_HERDR_LAB_STATE_DIR" ]; then
+    record="$FM_HERDR_LAB_STATE_DIR/$LAB_SESSION.fleet-state.json"
+    if [ "$LAB_PROVISIONED" = 1 ]; then
+      if env PATH="$REAL_PATH" HOME="$REAL_HOME" "$HERDR_LAB_HELPER" teardown "$LAB_SESSION"; then
+        rm -rf "$FM_HERDR_LAB_STATE_DIR"
       else
-        printf 'not ok - could not preserve recovery state for %s; leaving original record at %s/%s.fleet-state.json\n' \
-          "$LAB_SESSION" "$FM_HERDR_LAB_STATE_DIR" "$LAB_SESSION" >&2
-        exit 1
+        printf 'not ok - Herdr teardown failed for %s; recovery directory %s\n' "$LAB_SESSION" "$FM_HERDR_LAB_STATE_DIR" >&2
+        status=1
       fi
-      status=1
-    }
+    elif [ ! -f "$record" ]; then
+      rm -rf "$FM_HERDR_LAB_STATE_DIR"
+    fi
+    if [ -f "$record" ]; then
+      printf 'Herdr recovery record for %s: %s (FM_HERDR_LAB_STATE_DIR=%s)\n' "$LAB_SESSION" "$record" "$FM_HERDR_LAB_STATE_DIR" >&2
+    fi
   fi
   fm_test_cleanup
   exit "$status"
@@ -142,7 +145,8 @@ SH
   printf '#!/bin/sh\nexec "%s" -S "%s" "$@"\n' "$REAL_TMUX" "$SOCKET" > "$LAB/bin/tmux"
   chmod +x "$LAB/bin/tmux"
 else
-  export FM_HERDR_LAB_STATE_DIR="$LAB/herdr-state"
+  FM_HERDR_LAB_STATE_DIR=$(mktemp -d /tmp/herdr-recovery.XXXXXXXX) || fail 'could not allocate Herdr recovery directory'
+  export FM_HERDR_LAB_STATE_DIR
   HERDR_LAB_HELPER=${HERDR_LAB_HELPER:-$ROOT/bin/fm-herdr-lab.sh}
   # A pane identity inherited from the caller's own Herdr would place the
   # worker beside it; the lab server's environment becomes every lab pane's,
