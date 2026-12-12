@@ -6377,7 +6377,10 @@ ABACUSAI_GATE_DETAIL=
 abacusai_turn_started() {
   local rec
   rec=$(fm_busy_record_read "$STATE_REAL" "$ID" 2>/dev/null) || return 1
-  case " $rec " in *" abacusai-hook "*) return 0 ;; esac
+  case "$rec" in
+    'busy abacusai-hook user-prompt-submit '*|'busy abacusai-hook post-tool-use '*) return 0 ;;
+    'idle abacusai-hook stop '*|'idle abacusai-hook stop-failure '*) return 0 ;;
+  esac
   return 1
 }
 
@@ -6406,7 +6409,13 @@ abacusai_wait_for_launch() {
       'ready '*) model_ok=1 ;;
     esac
     if [ "$model_ok" = 1 ] && abacusai_turn_started; then
-      return 0
+      case "$(fm_backend_agent_alive "$BACKEND" "$T")" in
+        alive) return 0 ;;
+        dead)
+          ABACUSAI_GATE_DETAIL="abacusai exited during launch in window $T"
+          return 1
+          ;;
+      esac
     fi
     i=$((i + 1))
     [ "$i" -ge "$max" ] || sleep "$interval"
@@ -6416,7 +6425,7 @@ abacusai_wait_for_launch() {
   elif [ "$model_ok" = 0 ]; then
     ABACUSAI_GATE_DETAIL="abacusai's status line never named a model in window $T"
   else
-    ABACUSAI_GATE_DETAIL="abacusai never submitted its positional brief in window $T (no UserPromptSubmit hook reached the busy record)"
+    ABACUSAI_GATE_DETAIL="abacusai launch in window $T did not confirm both positional brief submission and a live worker"
   fi
   return 1
 }

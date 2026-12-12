@@ -393,7 +393,7 @@ pass "scout launch: boundary, autonomy, settings, grants, pinned model, position
 if out=$(abacusai_spawn ab-nosubmit "$working" 0 --model "$MODEL" 2>&1); then
   fail 'a launch whose positional brief never fired its hook was accepted'
 fi
-assert_contains "$out" 'never submitted its positional brief' "wrong readiness refusal: $out"
+assert_contains "$out" 'did not confirm both positional brief submission and a live worker' "wrong readiness refusal: $out"
 assert_present "$case_dir/ab-nosubmit.pane/killed" 'unready worker left running'
 if out=$(abacusai_spawn ab-prelaunch "$prelaunch" 1 --model "$MODEL" 2>&1); then
   fail 'a launch whose status line never named the model was accepted'
@@ -468,7 +468,7 @@ assert_grep 'abacusai_version=2.10.23' "$home/state/ab-ok.meta" 'relaunch lost t
 assert_contains "$(fm_test_launch_unframe "$(cat "$case_dir/ab-ok.relaunch")")" 'Firstmate operational input waiting: read' 'relaunch lost the brief doorbell'
 [ "$(fm_busy_classify tmux fake:w abacusai ab-ok "$home/state")" = 'busy abacusai-hook' ] || fail 'relaunch readiness did not come from the new turn'
 if out=$(relaunch ab-ok 0 2>&1); then fail 'a relaunch whose brief never fired its hook was accepted'; fi
-assert_contains "$out" 'never submitted its positional brief' "wrong relaunch readiness refusal: $out"
+assert_contains "$out" 'did not confirm both positional brief submission and a live worker' "wrong relaunch readiness refusal: $out"
 pass "relaunch: fresh generation, doorbell, recorded version, and its own readiness hook"
 
 # Teardown retires the private settings file with the task.

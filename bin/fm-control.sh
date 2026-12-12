@@ -684,9 +684,11 @@ settle_abacusai_interrupt() {  # <gen> <seq> <prior-state>
   fi
   if [ "$rc" = 3 ]; then
     printf 'superseded'
-    return 0
+  elif [ "$rc" != 0 ]; then
+    printf '%s record=write-failed' "$verdict"
+  else
+    printf '%s' "$verdict"
   fi
-  printf '%s' "$verdict"
 }
 
 # deliver_interrupt: deliver and observe the strongest adapter-owned
