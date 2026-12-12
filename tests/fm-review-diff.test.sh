@@ -603,7 +603,7 @@ test_opted_in_local_only_base_branch_reviews_against_the_local_base() {
 
 # A tag that shares the local base's name must not become the review anchor.
 test_opted_in_local_only_base_branch_ignores_a_same_named_tag() {
-  local case_dir out
+  local case_dir out expected_base expected_tip
   case_dir=$(seed_case opted-in-local-only-base-tag)
   opt_in_review_anchor "$case_dir"
   git -C "$case_dir/project" checkout -q -b feature main
@@ -614,10 +614,14 @@ test_opted_in_local_only_base_branch_ignores_a_same_named_tag() {
   git -C "$case_dir/project" checkout -q main
   git -C "$case_dir/wt" rebase --quiet feature >/dev/null 2>&1 \
     || fail "local-only-base-tag: the fixture could not perform the rebase the mode orders"
+  expected_tip=$(git -C "$case_dir/wt" rev-parse HEAD)
+  expected_base=$(git -C "$case_dir/wt" rev-parse HEAD^)
+  git -C "$case_dir/project" tag fm/task-x1 "$expected_base"
   git -C "$case_dir/project" tag feature main
 
   out=$(run_review_diff "$case_dir" task-x1 --stat 2> "$case_dir/stderr")
 
+  assert_contains "$out" "$(git -C "$case_dir/wt" diff --stat "$expected_base" "$expected_tip")" "review must show the recorded task commit's changes"
   assert_contains "$out" 'diff base: feature' "local-only-base-tag: the base must be the local base branch the task lands on"
   assert_contains "$out" 'task-change.txt' "local-only-base-tag: the task's own change must be in the diff"
   assert_not_contains "$out" 'landed-1.txt' "local-only-base-tag: a same-named tag must not pull another task's landing into the review"

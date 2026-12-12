@@ -5126,7 +5126,7 @@ spawn_base_from_primary_checkout() { # <worktree> <project> <default> <origin-re
 }
 
 freshen_spawn_worktree_base() { # <worktree> <base-branch> <project> <mode>; 2 when the worktree is not clean
-  local worktree=$1 base=${2:-} project=${3:-} mode=${4:-} default target expected reset_ref actual status
+  local worktree=$1 base=${2:-} project=${3:-} mode=${4:-} default target expected actual status
   status=$(git -C "$worktree" -c core.quotePath=false status --porcelain) || {
     echo "error: could not inspect pooled worktree '$worktree' before refreshing its base" >&2
     return 1
@@ -5167,18 +5167,16 @@ freshen_spawn_worktree_base() { # <worktree> <base-branch> <project> <mode>; 2 w
     echo "error: could not fetch '$target' for pooled worktree '$worktree'; refusing to launch from a potentially stale base" >&2
     return 1
   fi
-  expected=$(git -C "$worktree" rev-parse --verify --quiet "$target^{commit}" 2>/dev/null) || {
+  expected=$(git -C "$worktree" rev-parse --verify --quiet "refs/remotes/$target^{commit}" 2>/dev/null) || {
     echo "error: '$target' is not a commit for pooled worktree '$worktree'; refusing to launch from a potentially stale base" >&2
     return 1
   }
-  reset_ref=$target
   if [ -z "$base" ] && [ -e "$CONFIG/spawn-base-primary-checkout" ] \
     && spawn_base_from_primary_checkout "$worktree" "$project" "$default" "$expected" "$mode"; then
     target="$default in the primary checkout"
     expected=$SPAWN_PRIMARY_BASE_REV
-    reset_ref=$expected
   fi
-  if ! git -C "$worktree" reset --hard "$reset_ref" >/dev/null; then
+  if ! git -C "$worktree" reset --hard "$expected" >/dev/null; then
     echo "error: could not reset pooled worktree '$worktree' to '$target'; refusing to launch from a potentially stale base" >&2
     return 1
   fi

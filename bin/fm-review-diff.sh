@@ -109,7 +109,8 @@ if ! git check-ref-format --branch "$BRANCH" >/dev/null 2>&1; then
 fi
 if ! git -C "$WT" rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null; then
   WANT=$BRANCH
-  BRANCH=$(git -C "$WT" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+  BRANCH=$(git -C "$WT" symbolic-ref --quiet HEAD 2>/dev/null || true)
+  BRANCH=${BRANCH#refs/heads/}
   [ -n "$BRANCH" ] || { echo "error: ship branch $WANT does not exist and worktree $WT is detached" >&2; exit 1; }
   git -C "$WT" rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null || { echo "error: branch $BRANCH does not exist in $WT" >&2; exit 1; }
 fi
@@ -168,7 +169,7 @@ resolve_pr_head() {
 
 PR_URL=$(grep '^pr=' "$META" | tail -1 | cut -d= -f2- || true)
 PR_HEAD_RECORDED=$(grep '^pr_head=' "$META" | tail -1 | cut -d= -f2- || true)
-COMPARE_REF=$BRANCH
+COMPARE_REF="refs/heads/$BRANCH"
 if [ -n "$PR_URL" ]; then
   if PR_HEAD=$(resolve_pr_head "$PR_URL" "$PR_HEAD_RECORDED"); then
     COMPARE_REF=$PR_HEAD
@@ -202,7 +203,7 @@ resolve_review_base() {
   mb_origin=
   [ -z "$origin_rev" ] || mb_origin=$(merge_base_with_compare "$origin_rev")
   if [ -n "$mb_local" ] && [ "$mb_local" = "$compare_rev" ]; then
-    echo "note: $DEFAULT already contains $COMPARE_REF, so there is nothing left to review against it" >&2
+    echo "note: $DEFAULT already contains ${COMPARE_REF#refs/heads/}, so there is nothing left to review against it" >&2
   fi
   if [ -z "$mb_origin" ] || [ "$mb_local" = "$mb_origin" ] \
     || { [ -n "$mb_local" ] && git -C "$WT" merge-base --is-ancestor "$mb_origin" "$mb_local" 2>/dev/null; }; then
@@ -213,7 +214,7 @@ resolve_review_base() {
     printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
-  echo "note: $DEFAULT and origin/$DEFAULT meet $COMPARE_REF at unrelated commits, so neither is the tighter anchor; anchoring on $DEFAULT" >&2
+  echo "note: $DEFAULT and origin/$DEFAULT meet ${COMPARE_REF#refs/heads/} at unrelated commits, so neither is the tighter anchor; anchoring on $DEFAULT" >&2
   printf '%s' "refs/heads/$DEFAULT"
 }
 
