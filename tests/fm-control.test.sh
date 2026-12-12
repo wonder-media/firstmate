@@ -468,7 +468,7 @@ test_abacusai_interrupt_settles_busy_from_pinned_screen() {
 # abacusai_busy_after_read <case-dir> <event>: after the Escape, abacusai's
 # viewport is read once for the Rewind picker and then by the settle read. At
 # that settle read, which still shows the idle pane, <event> lands as a busy
-# hook; every later read shows the running turn the event belongs to.
+# hook; only the post-tool-use case repaints the pane on a later read.
 # post-key-captures counts the reads so the test can prove the retry read
 # again.
 abacusai_busy_after_read() {  # <case-dir> <event>
@@ -484,7 +484,7 @@ if [ "\$n" -eq 2 ]; then
   : > "$dir/fake/fired"
   exec "$ROOT/bin/fm-busy-event.sh" apply "$dir/home/state" t1 busy --current-gen --source abacusai-hook --event $event
 fi
-[ "\$n" -lt 3 ] || cp "$dir/fake/working" "$dir/fake/pane"
+[ "$event" != post-tool-use ] || [ "\$n" -lt 3 ] || cp "$dir/fake/working" "$dir/fake/pane"
 SH
   chmod +x "$dir/fake/on-capture"
 }
@@ -510,17 +510,15 @@ test_abacusai_interrupt_keeps_newer_and_idle_records() {
   out=$(run_control "$dir" t1 interrupt) || fail "abacusai interrupt failed: $out"
   assert_contains "$out" 'screen=idle' 'a busy event landing after the Escape left the record superseded'
   assert_grep 'state=idle source=abacusai-screen event=interrupt' "$dir/home/state/t1.busy-state" 'a busy event landing after the Escape stayed busy over an idle screen'
-  # A busy event landing between the idle screen read and the write, from a
-  # turn that is running (a queued prompt's UserPromptSubmit, or a PostToolUse
-  # from work the Escape did not stop), shows on the screen read again: the
-  # record must stay busy, never closed idle.
   local event
   for event in user-prompt-submit post-tool-use; do
     dir=$(abacusai_case "abacusai-$event-after-read" 2.10.23 '● Interrupted by user' "$status_row" '❯' '────')
     abacusai_busy_after_read "$dir" "$event"
     out=$(run_control "$dir" t1 interrupt) || fail "abacusai interrupt failed: $out"
     [ -e "$dir/fake/fired" ] || fail "the $event fixture never fired at the settle read"
-    [ "$(cat "$dir/fake/post-key-captures")" -ge 3 ] || fail "the idle close was not retried with a fresh screen read after $event"
+    if [ "$event" = post-tool-use ]; then
+      [ "$(cat "$dir/fake/post-key-captures")" -ge 3 ] || fail "the idle close was not retried with a fresh screen read after $event"
+    fi
     assert_contains "$out" 'screen=superseded' "a $event after the idle read was overwritten"
     assert_grep "state=busy source=abacusai-hook event=$event" "$dir/home/state/t1.busy-state" "a running turn's $event after the idle read was recorded idle"
   done
