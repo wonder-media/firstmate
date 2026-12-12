@@ -242,6 +242,7 @@ for mark in dir socket scope; do
     scope) text=9-labscope; lab_terminal "fm-hclab-w$mark" "$text" ;;
   esac
   printf '{"t1":{"cwd":"%s"}}\n' "$text" > "$STATE/live/terminals.json"
+  if [ "$mark" = scope ]; then bash "$LAB" stop "fm-hclab-w$mark"; fi
   trips "fm-hclab-w$mark"
 done
 # A retried teardown still knows the scope the first one read before the drain.

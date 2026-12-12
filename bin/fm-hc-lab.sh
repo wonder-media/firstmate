@@ -409,6 +409,18 @@ fm_hclab_run() { # <session> <hc arguments...>
   fm_hclab_cli "$name" "$@"
 }
 
+fm_hclab_save_terminal_ids() {
+  local name=$1 dir own
+  dir=$(fm_hclab_session_dir "$name")
+  own="$dir/env/xdg-state/herdr-core/$name/terminals.json"
+  if [ -e "$own" ]; then
+    jq -r '.holder, (.terminals[]? | .scope, .holder) | strings' "$own"
+  fi >> "$(fm_hclab_lab_ids_path "$name")" || {
+    fm_hclab_error "could not read the lab's terminal ids for '$name'; refusing to stop the core"
+    return 1
+  }
+}
+
 fm_hclab_stop() { # <session>
   local name=$1
   fm_hclab_validate_name "$name" || return 1
@@ -416,6 +428,7 @@ fm_hclab_stop() { # <session>
     fm_hclab_error "missing fleet-state tripwire for '$name'; refusing stop"
     return 1
   }
+  fm_hclab_save_terminal_ids "$name" || return 1
   fm_hclab_cli "$name" server stop --json
 }
 
@@ -457,22 +470,14 @@ fm_hclab_session_pids() { # <session>
 }
 
 fm_hclab_teardown() { # <session>
-  local name=$1 dir own pids sig i
+  local name=$1 dir pids sig i
   fm_hclab_validate_name "$name" || return 1
   dir=$(fm_hclab_session_dir "$name")
   [ -f "$(fm_hclab_tripwire_path "$name")" ] || {
     fm_hclab_error "missing fleet-state tripwire for '$name'; refusing destructive calls"
     return 1
   }
-  # Appended, so a retried teardown keeps the ids its first run read before
-  # the lab core drained them.
-  own="$dir/env/xdg-state/herdr-core/$name/terminals.json"
-  if [ -e "$own" ]; then
-    jq -r '.holder, (.terminals[]? | .scope, .holder) | strings' "$own"
-  fi >> "$(fm_hclab_lab_ids_path "$name")" || {
-    fm_hclab_error "could not read the lab's terminal ids for '$name'; refusing unverified teardown"
-    return 1
-  }
+  fm_hclab_save_terminal_ids "$name" || return 1
   fm_hclab_cli "$name" server stop --json >/dev/null 2>&1 || true
   sleep 0.3
   # `server stop` closes the listener, but the session's `serve`/`hold`
