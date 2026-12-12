@@ -522,17 +522,20 @@ test_abacusai_interrupt_keeps_newer_and_idle_records() {
     assert_contains "$out" 'screen=superseded' "a $event after the idle read was overwritten"
     assert_grep "state=busy source=abacusai-hook event=$event" "$dir/home/state/t1.busy-state" "a running turn's $event after the idle read was recorded idle"
   done
-  # A late PostToolUse on the Escape followed by that UserPromptSubmit still
-  # leaves the new turn busy.
-  dir=$(abacusai_case abacusai-tool-then-submit 2.10.23 '● Interrupted by user' "$status_row" '❯' '────')
-  printf '#!/bin/sh\nexec "%s" apply "%s" t1 busy --current-gen --source abacusai-hook --event post-tool-use\n' \
-    "$ROOT/bin/fm-busy-event.sh" "$dir/home/state" > "$dir/fake/on-escape"
-  chmod +x "$dir/fake/on-escape"
-  abacusai_busy_after_read "$dir" user-prompt-submit
-  out=$(run_control "$dir" t1 interrupt) || fail "abacusai interrupt failed: $out"
-  [ -e "$dir/fake/fired" ] || fail 'the UserPromptSubmit fixture never fired after the Escape'
-  assert_contains "$out" 'screen=superseded' 'a UserPromptSubmit after a late PostToolUse was overwritten'
-  assert_grep 'state=busy source=abacusai-hook event=user-prompt-submit' "$dir/home/state/t1.busy-state" 'a new turn after a late PostToolUse was recorded idle'
+  local first
+  for first in post-tool-use user-prompt-submit; do
+    if [ "$first" = post-tool-use ]; then event=user-prompt-submit; else event=post-tool-use; fi
+    dir=$(abacusai_case "abacusai-$first-then-$event" 2.10.23 '● Interrupted by user' "$status_row" '❯' '────')
+    printf '#!/bin/sh\nexec "%s" apply "%s" t1 busy --current-gen --source abacusai-hook --event %s\n' \
+      "$ROOT/bin/fm-busy-event.sh" "$dir/home/state" "$first" > "$dir/fake/on-escape"
+    chmod +x "$dir/fake/on-escape"
+    abacusai_busy_after_read "$dir" "$event"
+    cp "$dir/fake/pane" "$dir/fake/working"
+    out=$(run_control "$dir" t1 interrupt) || fail "abacusai interrupt failed: $out"
+    assert_present "$dir/fake/fired" "the $event fixture never fired after $first"
+    assert_contains "$out" 'screen=superseded' "interrupt overwrote $first followed by $event"
+    assert_grep "state=busy source=abacusai-hook event=$event" "$dir/home/state/t1.busy-state" "interrupt cleared the newer turn"
+  done
   # An Escape on a worker its own Stop already closed keeps that record when
   # the screen proves nothing either way (here a typed draft).
   dir=$(abacusai_case abacusai-kept 2.10.23 '● done' "$status_row" '❯ a draft the captain typed' '────')

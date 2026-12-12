@@ -668,7 +668,7 @@ settle_abacusai_interrupt() {  # <gen> <seq> <prior-state>
   if [ "$rc" = 3 ] && [ "$state" = idle ]; then
     rec=$(fm_busy_record_read "$STATE" "$ID" 2>/dev/null) || rec=
     case "$rec" in
-      'busy abacusai-hook post-tool-use '*)
+      "busy abacusai-hook post-tool-use $((10#$seq + 1))")
         screen=$(fm_backend_visible_capture "$BACKEND" "$T" "$LABEL" 2>/dev/null) || screen=
         if [ "$(fm_abacusai_interrupt_screen_verdict "$screen")" = idle ]; then
           rc=0
