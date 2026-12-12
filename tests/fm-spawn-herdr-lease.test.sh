@@ -159,6 +159,55 @@ run_lease_spawn() {  # <case-dir> <id> [extra spawn args...]
     "$SPAWN" "$id" "$dir/project" --backend herdr --mode no-mistakes --yolo off "$@" 2>&1
 }
 
+test_abacusai_launch_waits_for_registration() {
+  local mode id dir out rc
+  for mode in delayed absent; do
+    id=abacusai-$mode
+    dir=$(make_lease_case "$id" abacusai)
+    printf '#!/bin/sh\necho "Abacus.AI CLI version 2.10.23"\n' > "$dir/fakebin/abacusai"
+    mv "$dir/fakebin/herdr" "$dir/fakebin/herdr.base"
+    cat > "$dir/fakebin/herdr" <<'SH'
+#!/usr/bin/env bash
+set -eu
+d=$FM_FAKE_DIR
+if [ -f "$d/launched-command" ]; then
+  case "$1 ${2:-}" in
+    'pane read')
+      if [ ! -f "$d/submitted" ]; then
+        hook=$(jq -er '.hooks.UserPromptSubmit[0].hooks[0].command' "$FM_HOME/state/$AB_TEST_ID.abacusai-settings.json")
+        bash -c "$hook" </dev/null
+        : > "$d/submitted"
+      fi
+      printf '%s\n' '────────────── Example Model • /project' '❯' '────'
+      exit 0 ;;
+    'agent get')
+      if [ -f "$d/submitted" ] && { [ ! -f "$d/missed" ] || [ "$AB_TEST_MODE" = absent ]; }; then
+        : > "$d/missed"
+        echo '{"error":{"code":"agent_not_found"}}'
+        exit 0
+      fi ;;
+    'pane process-info')
+      printf '{"result":{"type":"pane_process_info","process_info":{"pane_id":"%s","shell_pid":50,"foreground_processes":[{"pid":51,"name":"abacusai"}]}}}\n' "$4"
+      exit 0 ;;
+  esac
+fi
+exec "$(dirname "$0")/herdr.base" "$@"
+SH
+    chmod +x "$dir/fakebin/abacusai" "$dir/fakebin/herdr"
+    rc=0
+    out=$(AB_TEST_ID="$id" AB_TEST_MODE="$mode" FM_ABACUSAI_READY_POLLS=3 FM_ABACUSAI_POLL_INTERVAL=0 \
+      run_lease_spawn "$dir" "$id" --harness abacusai --model 'Example Model') || rc=$?
+    assert_present "$dir/fake/missed" "spawn never observed missing registration after submission: $out"
+    if [ "$mode" = delayed ]; then
+      expect_code 0 "$rc" "spawn refused delayed registration: $out"
+    else
+      [ "$rc" != 0 ] || fail 'spawn accepted an unregistered worker'
+      assert_contains "$out" 'did not confirm both positional brief submission and a live worker' 'wrong launch refusal'
+    fi
+  done
+  pass "Abacus spawn waits for Herdr registration and refuses persistent absence"
+}
+
 test_fresh_spawn_leases_and_moves_the_top_level_shell() {
   local id=lease-top-level dir out status
   dir=$(make_lease_case "$id")
@@ -518,6 +567,7 @@ SH
   pass "opt-in concurrent recoveries wait for the session lock and replace only their own husks"
 }
 
+test_abacusai_launch_waits_for_registration
 test_exact_recovery_during_sibling_allocation
 test_default_exact_recovery_refuses_contention
 test_opt_in_exact_recoveries_wait_and_replace_own_husks
