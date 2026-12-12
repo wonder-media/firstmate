@@ -338,7 +338,7 @@ pass "$VERSION: fm-control exit stops the agent and retires its busy record"
 #     endpoint; it then finishes its turn with nobody watching, and the Stop
 #     hook alone settles the record and raises the turn-ended notification.
 [ ! -e "$WT/answer.txt" ] || fail 'the interrupted worker wrote answer.txt before release'
-rm -f "$WT/harness.txt" "$H/state/$ID.turn-ended"
+rm -f "$WT/harness.txt" "$LAB/waiter.pid" "$H/state/$ID.turn-ended"
 "$ROOT/bin/fm-control.sh" "$ID" relaunch --note 'The first run was stopped for verification; start the brief again from the top.' \
   > "$LAB/relaunch.log" 2>&1 || fail "relaunch failed: $(cat "$LAB/relaunch.log")"
 [ "$(target_of "$ID")" = "$T" ] || fail "relaunch moved the endpoint: $(target_of "$ID")"
@@ -347,8 +347,13 @@ gen_after=$(sed -n 's/^busy_gen=//p' "$H/state/$ID.meta")
 grep -q "^abacusai_version=$AB_VERSION$" "$H/state/$ID.meta" || fail 'relaunch lost the recorded version'
 [ "$(fm_backend_agent_state "$BACKEND" "$T")" = alive ] || fail "the replacement is not alive: $(fm_backend_agent_state "$BACKEND" "$T")"
 wait_file "$WT/harness.txt"
+wait_file "$LAB/waiter.pid"
+waiter_running || fail 'the replacement foreground command was not waiting for release'
+[ ! -e "$WT/answer.txt" ] || fail 'the replacement wrote answer.txt before release'
 : > "$LAB/release"
 wait_file "$WT/answer.txt"
+cmp -s "$WT/answer.txt" <(printf finished) || cmp -s "$WT/answer.txt" <(printf 'finished\n') ||
+  fail 'the replacement answer did not contain exactly the word finished'
 for _ in $(seq 1 60); do [ -e "$H/state/$ID.turn-ended" ] && break; sleep 0.5; done
 [ -e "$H/state/$ID.turn-ended" ] || fail 'the unobserved finish raised no turn-ended notification'
 [ "$(fm_busy_classify "$BACKEND" "$T" abacusai "$ID" "$H/state")" = 'idle abacusai-hook' ] \

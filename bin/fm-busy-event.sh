@@ -168,6 +168,7 @@ fi
 stale=${FM_BUSY_LOCK_STALE_SECS:-5}
 case "$stale" in ''|*[!0-9]*) stale=5 ;; esac
 stale=$((10#$stale))
+[ "$stale" -ge 4 ] || stale=4
 lock_acquire() {
   local start now mtime age
   start=$(date +%s)
