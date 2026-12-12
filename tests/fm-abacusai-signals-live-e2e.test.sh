@@ -24,17 +24,20 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/fixtures.sh"
 BACKEND=${FM_ABACUSAI_BACKEND:-tmux}
 case "$BACKEND" in
-  tmux | herdr) ;;
-  *) printf 'not ok - FM_ABACUSAI_BACKEND must be tmux or herdr, not %s\n' "$BACKEND" >&2; exit 1 ;;
+  tmux | herdr) fm_live_gate opt-in FM_ABACUSAI_SIGNALS_LIVE abacusai "$BACKEND" jq ;;
+  *)
+    fm_live_gate opt-in FM_ABACUSAI_SIGNALS_LIVE
+    printf 'not ok - FM_ABACUSAI_BACKEND must be tmux or herdr, not %s\n' "$BACKEND" >&2
+    exit 1
+    ;;
 esac
-fm_live_gate opt-in FM_ABACUSAI_SIGNALS_LIVE abacusai "$BACKEND" jq
 [ -n "${FM_ABACUSAI_MODEL:-}" ] || fail 'FM_ABACUSAI_MODEL must name a model by its status-line display name'
 REAL_HOME=$HOME
 REAL_PATH=$PATH
 AB_VERSION=$(ABACUS_AUTO_UPDATE=off abacusai --version 2>/dev/null | sed -n 's/^Abacus\.AI CLI version //p' | head -n 1)
 VERSION="abacusai ${AB_VERSION:-of unknown version} on $BACKEND"
 TRUST_FILE="$HOME/.abacusai/trusted-workspaces.json"
-LAB=$(fm_test_tmproot ab) || fail 'could not allocate Abacus lab directory'
+LAB=$(fm_test_tmproot fm-ab) || fail 'could not allocate Abacus lab directory'
 LAB_SESSION=
 LAB_PROVISIONED=0
 REAL_TMUX=
