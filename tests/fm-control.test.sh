@@ -522,6 +522,13 @@ test_abacusai_interrupt_keeps_newer_and_idle_records() {
     assert_contains "$out" 'screen=superseded' "a $event after the idle read was overwritten"
     assert_grep "state=busy source=abacusai-hook event=$event" "$dir/home/state/t1.busy-state" "a running turn's $event after the idle read was recorded idle"
   done
+  dir=$(abacusai_case abacusai-unreadable-snapshot 2.10.23 '● Interrupted by user' "$status_row" '❯' '────')
+  printf 'malformed\n' > "$dir/home/state/t1.busy-state"
+  abacusai_busy_after_read "$dir" user-prompt-submit
+  out=$(run_control "$dir" t1 interrupt) || fail "abacusai interrupt failed: $out"
+  assert_present "$dir/fake/fired" 'the queued prompt never fired'
+  assert_contains "$out" 'screen=idle record=skipped' 'interrupt claimed an update without a valid sequence'
+  assert_grep 'state=busy source=abacusai-hook event=user-prompt-submit' "$dir/home/state/t1.busy-state" 'interrupt cleared the queued prompt'
   local first
   for first in post-tool-use user-prompt-submit; do
     if [ "$first" = post-tool-use ]; then event=user-prompt-submit; else event=post-tool-use; fi

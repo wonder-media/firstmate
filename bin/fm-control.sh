@@ -641,7 +641,6 @@ interrupt_cancel_claim() {
 # nothing was written for an already-idle record.
 settle_abacusai_interrupt() {  # <gen> <seq> <prior-state>
   local gen=$1 seq=$2 prior=${3:-} version verdict=unknown elapsed=0 screen state=unknown rc=0 rec
-  local -a if_seq=()
   # shellcheck source=bin/fm-composer-lib.sh
   declare -F fm_busy_lines_match >/dev/null 2>&1 || . "$SCRIPT_DIR/fm-composer-lib.sh"
   version=$(fm_meta_get "$META" abacusai_version)
@@ -658,13 +657,15 @@ settle_abacusai_interrupt() {  # <gen> <seq> <prior-state>
     done
   fi
   [ "$verdict" != idle ] || state=idle
+  case "$seq" in
+    ''|*[!0-9]*) printf '%s record=skipped' "$verdict"; return 0 ;;
+  esac
   if [ "$prior" = idle ] && [ "$verdict" != working ] && [ "$verdict" != prompt ]; then
     printf '%s record=kept' "$verdict"
     return 0
   fi
-  case "$seq" in ''|*[!0-9]*) ;; *) if_seq=(--if-seq "$seq") ;; esac
   "$SCRIPT_DIR/fm-busy-event.sh" apply "$STATE" "$ID" "$state" \
-    --gen "$gen" --source abacusai-screen --event interrupt ${if_seq[@]+"${if_seq[@]}"} >/dev/null 2>&1 || rc=$?
+    --gen "$gen" --source abacusai-screen --event interrupt --if-seq "$seq" >/dev/null 2>&1 || rc=$?
   if [ "$rc" = 3 ] && [ "$state" = idle ]; then
     rec=$(fm_busy_record_read "$STATE" "$ID" 2>/dev/null) || rec=
     case "$rec" in

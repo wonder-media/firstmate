@@ -181,6 +181,7 @@ fi
 # (and probes with --version) keeps the caller's HOME, where the login lives.
 printf '#!/bin/sh\nHOME=%s\nexport HOME\nexec %s "$@"\n' "'$REAL_HOME'" "'$(command -v abacusai)'" > "$fakebin/abacusai"
 chmod +x "$fakebin/abacusai"
+export PATH="$LAB/bin:$PATH"
 
 live_spawn() {  # <id> <worktree> <project> <model> <brief>
   local id=$1 wt=$2 proj=$3 model=$4 brief=$5
@@ -251,7 +252,7 @@ pass "$VERSION: gated launch, pinned model, positional brief readiness, identity
 
 # 2. The interrupt fires no hook; fm-control settles the record from the
 #    version-pinned screen read.
-export PATH="$LAB/bin:$PATH" FM_HOME="$H"
+export FM_HOME="$H"
 unset FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_CONFIG_OVERRIDE FM_PROJECTS_OVERRIDE
 "$ROOT/bin/fm-control.sh" "$ID" interrupt > "$LAB/interrupt.log" 2>&1 || fail "interrupt failed: $(cat "$LAB/interrupt.log")"
 grep -q 'screen=idle' "$LAB/interrupt.log" || fail "the screen read did not prove the turn ended: $(cat "$LAB/interrupt.log")"
