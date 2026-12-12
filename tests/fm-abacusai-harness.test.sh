@@ -297,26 +297,31 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n' "$TMP_ROOT/herdr.calls" > "$f
 chmod +x "$fakeherdr/herdr"
 : > "$TMP_ROOT/herdr.calls"
 export HERDR_ENV=1 HERDR_PANE_ID=w9:p9 HERDR_BIN_PATH="$fakeherdr/herdr"
+printf '%s\n' backend=herdr window=lab:w1:p2 endpoint_task_id=worker worktree=/wt project=/project \
+  herdr_session=lab herdr_workspace_id=w1 herdr_tab_id=w1:t1 herdr_pane_id=w1:p2 > "$state/worker.meta"
 for event in SessionStart UserPromptSubmit PostToolUse Stop StopFailure SessionEnd; do
-  run_hook "$event"
+  PATH="$fakeherdr:$PATH" run_hook "$event"
 done
 [ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'retired hooks changed the replacement pane'
 fm_abacusai_write_settings "$ROOT/bin" "$state" worker "$replacement_gen" || fail 'replacement settings writer failed'
-HERDR_ENV=0 run_hook UserPromptSubmit
-[ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'a non-Herdr launch called herdr'
+printf '%s\n' backend=tmux window=firstmate:fm-worker worktree=/wt project=/project > "$state/worker.meta"
 for event in SessionStart UserPromptSubmit PostToolUse Stop StopFailure SessionEnd; do
-  run_hook "$event"
+  PATH="$fakeherdr:$PATH" run_hook "$event"
+done
+[ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'a non-Herdr launch called herdr'
+printf '%s\n' backend=herdr window=lab:w1:p2 endpoint_task_id=worker worktree=/wt project=/project \
+  herdr_session=lab herdr_workspace_id=w1 herdr_tab_id=w1:t1 herdr_pane_id=w1:p2 > "$state/worker.meta"
+for event in SessionStart UserPromptSubmit PostToolUse Stop StopFailure SessionEnd; do
+  PATH="$fakeherdr:$PATH" run_hook "$event"
 done
 unset HERDR_ENV HERDR_PANE_ID HERDR_BIN_PATH
-assert_grep 'pane report-agent w9:p9 --source firstmate:abacusai --agent abacusai --state working' "$TMP_ROOT/herdr.calls" 'working report missing'
-assert_grep 'pane report-agent w9:p9 --source firstmate:abacusai --agent abacusai --state idle' "$TMP_ROOT/herdr.calls" 'idle report missing'
-assert_grep 'pane release-agent w9:p9 --source firstmate:abacusai --agent abacusai' "$TMP_ROOT/herdr.calls" 'release missing'
+assert_grep 'pane report-agent w1:p2 --source firstmate:abacusai --agent abacusai --state working --session lab' "$TMP_ROOT/herdr.calls" 'working report missing'
+assert_grep 'pane report-agent w1:p2 --source firstmate:abacusai --agent abacusai --state idle --session lab' "$TMP_ROOT/herdr.calls" 'idle report missing'
+assert_grep 'pane release-agent w1:p2 --source firstmate:abacusai --agent abacusai --session lab' "$TMP_ROOT/herdr.calls" 'release missing'
 [ "$(grep -c . "$TMP_ROOT/herdr.calls")" = 6 ] || fail 'wrong Herdr report count'
 [ "$(grep -c -- '--state working' "$TMP_ROOT/herdr.calls")" = 2 ] || fail 'a tool use did not report working'
 pass "Herdr self-registration reports through the pane CLI and is a no-op elsewhere"
 
-printf '%s\n' backend=herdr window=lab:w1:p2 endpoint_task_id=worker worktree=/wt project=/project \
-  herdr_session=lab herdr_workspace_id=w1 herdr_tab_id=w1:t1 herdr_pane_id=w1:p2 > "$state/worker.meta"
 seq=$(fm_busy_record_read "$state" worker)
 : > "$TMP_ROOT/herdr.calls"
 PATH="$fakeherdr:$PATH" "$ROOT/bin/fm-busy-event.sh" apply "$state" worker idle --gen "$replacement_gen" \

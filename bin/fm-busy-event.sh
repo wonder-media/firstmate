@@ -220,6 +220,19 @@ clear_stream_incarnation() {
   rm -f "$STATE/$ID.model-stream" "$STATE/$ID.model-stream-order" "$STATE/$ID.model-progress"
 }
 
+fm_abacusai_herdr_report() {
+  local verb=report-agent
+  local -a args=(--state "$1")
+  if [ "$1" = release ]; then verb=release-agent; args=(); fi
+  . "$SCRIPT_DIR/fm-backend.sh"
+  if fm_backend_validate_task_endpoint "$STATE/$ID.meta" "$ID" 2>/dev/null \
+    && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] && fm_backend_source herdr; then
+    local target=$FM_BACKEND_VALIDATED_TARGET
+    FM_BACKEND_HERDR_CALL_TIMEOUT=2 fm_backend_herdr_cli "${target%%:*}" pane "$verb" "${target#*:}" \
+      --source firstmate:abacusai --agent abacusai ${args[@]+"${args[@]}"} >/dev/null 2>&1 || true
+  fi
+}
+
 old_umask=$(umask)
 umask 077
 
@@ -276,7 +289,6 @@ if [ "$GEN" != "$CURRENT" ]; then
   exit 1
 fi
 if [ "$CMD" = abacusai-session-start ]; then
-  . "$SCRIPT_DIR/fm-abacusai-lib.sh"
   fm_abacusai_herdr_report idle
   lock_release
   exit 0
@@ -373,20 +385,13 @@ umask "$old_umask"
 # Best effort: the record already settled, so a failed touch never refuses it.
 [ "$TURN_ENDED" = 0 ] || touch "$STATE/$ID.turn-ended" 2>/dev/null || true
 if [ "$SOURCE" = abacusai-hook ]; then
-  . "$SCRIPT_DIR/fm-abacusai-lib.sh"
   case "$EVENT" in
     user-prompt-submit|post-tool-use) fm_abacusai_herdr_report working ;;
     stop|stop-failure) fm_abacusai_herdr_report idle ;;
     session-end) fm_abacusai_herdr_report release ;;
   esac
 elif [ "$SOURCE:$EVENT:$NEW_STATE" = abacusai-screen:interrupt:idle ] && [ -n "$IF_SEQ" ] && [ "$USE_CURRENT_GEN" = 0 ]; then
-  . "$SCRIPT_DIR/fm-backend.sh"
-  if fm_backend_validate_task_endpoint "$STATE/$ID.meta" "$ID" 2>/dev/null \
-    && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] && fm_backend_source herdr; then
-    target=$FM_BACKEND_VALIDATED_TARGET
-    FM_BACKEND_HERDR_CALL_TIMEOUT=2 fm_backend_herdr_cli "${target%%:*}" pane report-agent "${target#*:}" \
-      --source firstmate:abacusai --agent abacusai --state idle >/dev/null 2>&1 || true
-  fi
+  fm_abacusai_herdr_report idle
 fi
 lock_release
 exit 0

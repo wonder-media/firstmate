@@ -113,16 +113,6 @@ _fm_abacusai_quote() {  # <value>
   printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
-fm_abacusai_herdr_report() {
-  [ "${HERDR_ENV:-}" = 1 ] && [ -n "${HERDR_PANE_ID:-}" ] || return 0
-  local verb=report-agent
-  local -a args=(--state "$1")
-  if [ "$1" = release ]; then verb=release-agent; args=(); fi
-  . "$(dirname "${BASH_SOURCE[0]}")/fm-timeout-lib.sh"
-  fm_run_timed 2 "${HERDR_BIN_PATH:-herdr}" pane "$verb" "$HERDR_PANE_ID" \
-    --source firstmate:abacusai --agent abacusai ${args[@]+"${args[@]}"} >/dev/null 2>&1 || true
-}
-
 # _fm_abacusai_status_line <plain-screen>: the bottom-most status line as
 # `<row>\t<model>\t<row below, trimmed>`, or nothing. The status line is a
 # horizontal rule, a space, the model's display name, ` • `, then the working
