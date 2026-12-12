@@ -459,20 +459,6 @@ test_raw_stdin_fast_path_skips_jq() {
   pass "cd-guard: raw stdin fast path allows cd-free payloads without jq and still denies escaped cd"
 }
 
-# Model of the original prefilter: strip quotes, backslashes, CR, and LF, then
-# look for a cd/pushd/popd substring unless a quoting-decoder marker is present.
-original_prefilter_passes() {  # <command>
-  local cmd=$1 stripped
-  case "$cmd" in *"\$'"*|*'$"'*) return 0 ;; esac
-  stripped=${cmd//\\/}
-  stripped=${stripped//\"/}
-  stripped=${stripped//\'/}
-  stripped=${stripped//$'\n'/}
-  stripped=${stripped//$'\r'/}
-  case "$stripped" in *cd*|*pushd*|*popd*) return 0 ;; esac
-  return 1
-}
-
 test_generated_commands_match_policy() {
   local frags words corpus i k cmd expected rc got count=0 denies=0 payload
   local -a cmds=() verdicts=()
@@ -496,33 +482,27 @@ test_generated_commands_match_policy() {
     printf '%s\0%s\0' "$cmd" "$(printf '%s' "$cmd")"
   done > "$corpus"
   # One Node process evaluates the policy owner over the whole corpus.
-  while IFS= read -r got; do verdicts+=("$got"); done < <(FM_POLICY="$PRIMARY/bin/fm-cd-command-policy.mjs" FM_CORPUS="$corpus" node --input-type=module -e '
+  while IFS= read -r got; do verdicts+=("$got"); done < <(FM_POLICY_HOME="$PRIMARY" FM_POLICY="$PRIMARY/bin/fm-cd-command-policy.mjs" FM_CORPUS="$corpus" node --input-type=module -e '
     import { readFileSync } from "node:fs";
     const { decision } = await import(process.env.FM_POLICY);
     for (const command of readFileSync(process.env.FM_CORPUS, "utf8").split("\0").slice(0, -1)) {
-      console.log(command && decision(command).decision === "deny" ? "deny" : "allow");
+      console.log(decision(command, { home: process.env.FM_POLICY_HOME }).decision === "deny" ? 2 : 0);
     }')
   [ "${#verdicts[@]}" -eq $((2 * ${#cmds[@]})) ] || fail "policy reference returned ${#verdicts[@]} verdicts for ${#cmds[@]} commands"
   for ((i = 0; i < ${#cmds[@]}; i++)); do
     cmd=${cmds[$i]}
-    expected=allow
-    if [ "${verdicts[2 * i]}" = deny ] && original_prefilter_passes "$cmd"; then
-      expected=deny
-      denies=$((denies + 1))
-    fi
+    expected=${verdicts[2 * i]}
+    [ "$expected" != 2 ] || denies=$((denies + 1))
     rc=0; "$CHECK" --claude --command "$cmd" >/dev/null 2>&1 || rc=$?
-    got=allow; [ "$rc" -ne 2 ] || got=deny
-    [ "$got" = "$expected" ] || fail "--command $(printf '%q' "$cmd") gave $got, expected $expected"
-    expected=allow
-    if [ "${verdicts[2 * i + 1]}" = deny ] && original_prefilter_passes "$(printf '%s' "$cmd")"; then expected=deny; fi
+    expect_code "$expected" "$rc" "--command $(printf '%q' "$cmd")"
+    expected=${verdicts[2 * i + 1]}
     payload=$(jq -cn --arg command "$cmd" '{tool_name:"Bash",tool_input:{command:$command}}')
     rc=0; printf '%s' "$payload" | "$CHECK" --claude >/dev/null 2>&1 || rc=$?
-    got=allow; [ "$rc" -ne 2 ] || got=deny
-    [ "$got" = "$expected" ] || fail "stdin $(printf '%q' "$cmd") gave $got, expected $expected"
+    expect_code "$expected" "$rc" "stdin $(printf '%q' "$cmd")"
     count=$((count + 1))
   done
   [ "$denies" -gt 0 ] && [ "$denies" -lt "$count" ] || fail "generated corpus must mix allows and denies, got $denies denies of $count"
-  pass "cd-guard: $count generated commands ($denies denies) decide exactly as the original prefilter plus policy on both transports"
+  pass "cd-guard: $count generated commands ($denies denies) decide exactly as the policy on both transports"
 }
 
 # --- policy CLI contract ----------------------------------------------------

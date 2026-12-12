@@ -1771,6 +1771,7 @@ T3CODE_PROJECT_ID=
 T3CODE_MODEL_SELECTION=
 HERDR_LEASED=0
 HC_KEEP_LEASED=0
+HC_CREATE_NOT_ATTEMPTED=0
 HERDR_PROJECTION_ABORT_CLEANUP=0
 HERDR_PROJECTION_ABORT_SESSION=
 HERDR_PROJECTION_ABORT_TASK_PANE=
@@ -2078,7 +2079,7 @@ spawn_abort_cleanup() {
   if [ "$HC_KEEP_LEASED" = 1 ] && [ "$status" -ne 0 ] &&
     [ ! -e "$STATE/$ID.meta" ] && [ ! -L "$STATE/$ID.meta" ]; then
     local hc_slot_status
-    if [ -n "${T:-}" ] && fm_backend_hc_kill "$T" "" "$W" &&
+    if { [ "$HC_CREATE_NOT_ATTEMPTED" = 1 ] || { [ -n "${T:-}" ] && fm_backend_hc_kill "$T" "" "$W"; }; } &&
       [ "$SPAWN_LAUNCH_SENT" = 0 ] &&
       hc_slot_status=$(git -C "$WT" status --porcelain --untracked-files=all 2>/dev/null) &&
       [ -z "$hc_slot_status" ] &&
@@ -5747,7 +5748,10 @@ EOF
       validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID)"
       HC_CWD=$WT
     fi
-    HC_TERMINAL=$(fm_backend_hc_create_task "$HC_SES" "$W" "$HC_CWD") || exit 1
+    HC_TERMINAL=$(fm_backend_hc_create_task "$HC_SES" "$W" "$HC_CWD") || {
+      [ "$?" != 2 ] || HC_CREATE_NOT_ATTEMPTED=1
+      exit 1
+    }
     T="$HC_SES:$HC_TERMINAL"
     ;;
   orca)

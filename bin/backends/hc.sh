@@ -300,17 +300,17 @@ fm_backend_hc_create_task() {  # <session> <window-label> <cwd>
     bash_path=$(cygpath -w /usr/bin/bash 2>/dev/null) || bash_path=""
     [ -n "$bash_path" ] || {
       echo "error: cannot resolve Git Bash for $label: 'cygpath -w /usr/bin/bash' gave no path" >&2
-      return 1
+      return 2
     }
     program=("$bash_path" -l)
   fi
   home=$(fm_backend_hometag)
   scoped=$(fm_backend_hc_scoped_label "$label")
   dup=$(fm_backend_hc_cli "$session" ls --json --label "firstmate.task=$label" --label "firstmate.home=$home" 2>/dev/null) \
-    || { echo "error: 'hc ls' failed for session '$session'; cannot create $label" >&2; return 1; }
+    || { echo "error: 'hc ls' failed for session '$session'; cannot create $label" >&2; return 2; }
   if [ -n "$(printf '%s' "$dup" | jq -r '.terminals[]?.address' 2>/dev/null)" ]; then
     echo "error: hc terminal for $label already exists in session '$session'" >&2
-    return 1
+    return 2
   fi
   out=$(fm_backend_hc_cli "$session" run --bg --json --no-parent --outlive-parent --no-notify \
     ${keep[@]+"${keep[@]}"} \

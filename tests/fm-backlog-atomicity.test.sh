@@ -1386,7 +1386,7 @@ case "$1" in
   --version) echo 'hc 0.1.15' ;;
   server) echo '{}' ;;
   connect) echo '{"jsonrpc":"2.0","id":1,"result":{"generation":1}}' ;;
-  ls) echo '{"terminals":[]}' ;;
+  ls) [ ! -e "$dir/refuse-inventory" ] || exit 1; echo '{"terminals":[]}' ;;
   run)
     while [ "$#" -gt 1 ]; do
       case "$1 $2" in
@@ -1399,6 +1399,7 @@ case "$1" in
     jq -n --arg cwd "$cwd" --arg task "$task" --arg home "$home" '
       {address:"t1", state:"live", cwd:$cwd,
        labels:{"firstmate.task":$task, "firstmate.home":$home}}' > "$dir/terminal.json"
+    [ ! -e "$dir/lose-response" ] || exit 2
     echo '{"address":"t1"}'
     ;;
   get) [ -f "$dir/terminal.json" ] || exit 3; cat "$dir/terminal.json" ;;
@@ -1426,7 +1427,7 @@ case "$1 $2" in
   'return --force')
     [ "$3" = "$dir/wt" ]
     [ ! -e "$dir/terminal.json" ]
-    git -C "$3" reset --hard origin/main
+    git -C "$3" reset --hard main
     rm "$dir/holder"
     ;;
   *) exit 2 ;;
@@ -1438,12 +1439,13 @@ SH
 test_kept_hc_lease_after_failed_dispatch() {
   local timing case_dir id out rc launch
   launch="echo 'worker change' > README.md && git -c user.name=Worker -c user.email=worker@example.invalid commit -qam unpublished-worker"
-  for timing in before-launch after-launch; do
+  for timing in refuse-inventory lose-response before-launch after-launch; do
     id=hc-abort-$timing
     case_dir=$(make_home "$id" "$id")
     add_item "$case_dir" "$id"
     make_kept_hc_fixture "$case_dir"
     case "$timing" in
+      refuse-inventory|lose-response) touch "$case_dir/$timing" ;;
       before-launch) touch "$case_dir/refuse-cd" ;;
       after-launch) break_verb "$case_dir" start ;;
     esac
@@ -1455,7 +1457,15 @@ test_kept_hc_lease_after_failed_dispatch() {
     assert_absent "$(home_of "$case_dir")/state/$id.meta" "$timing: failed dispatch left a task record"
     assert_equals queued "$(row_state "$case_dir" "$id")" "$timing: failed dispatch moved the backlog item"
     assert_equals "" "$(git -C "$case_dir/wt" status --porcelain)" "$timing: fixture worktree must be clean"
-    if [ "$timing" = before-launch ]; then
+    if [ "$timing" = refuse-inventory ]; then
+      assert_contains "$out" "'hc ls' failed" "inventory refusal missing"
+      assert_absent "$case_dir/terminal.json" "inventory refusal created a terminal"
+      assert_absent "$case_dir/holder" "inventory refusal leaked the lease"
+    elif [ "$timing" = lose-response ]; then
+      assert_contains "$out" 'hc run failed' "lost response diagnostic missing"
+      assert_present "$case_dir/terminal.json" "lost response must leave the unconfirmed terminal"
+      assert_present "$case_dir/holder" "lost response returned the lease"
+    elif [ "$timing" = before-launch ]; then
       assert_contains "$out" 'could not be moved into its recorded worktree' "spawn did not reach the pre-launch refusal: $out"
       assert_absent "$case_dir/terminal.json" "pre-launch abort left the terminal open"
       assert_absent "$case_dir/holder" "pre-launch abort did not return the lease"
