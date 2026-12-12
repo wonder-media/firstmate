@@ -64,8 +64,23 @@ fail() { printf 'not ok - %s: %s\n' "$VERSION" "$1" >&2; exit 1; }
 . "$ROOT/bin/fm-backend.sh"
 # shellcheck source=bin/fm-composer-lib.sh
 . "$ROOT/bin/fm-composer-lib.sh"
-trusted() { jq -S -c '.workspaces // {} | keys' "$TRUST_FILE" 2>/dev/null || echo absent; }
-trust_before=$(trusted)
+trusted() {
+  python3 - "$TRUST_FILE" <<'PYTHON'
+import hashlib
+import os
+import sys
+
+path = sys.argv[1]
+try:
+    os.lstat(path)
+except FileNotFoundError:
+    print("absent")
+else:
+    with open(path, "rb") as trust_file:
+        print(hashlib.sha256(trust_file.read()).hexdigest())
+PYTHON
+}
+trust_before=$(trusted) || fail 'could not read the initial trust file'
 H="$LAB/home"
 fm_test_spawn_home "$H" abacusai
 fakebin=$(make_spawn_fakebin "$LAB/fake" claude)
@@ -95,6 +110,14 @@ case "\${1:-}" in
       fi
     fi
     exit 0
+    ;;
+  list-windows)
+    if [ -e "\$FM_LIVE_LAUNCH.started" ]; then exec '$REAL_TMUX' -S '$SOCKET' "\$@"; fi
+    ;;
+  display-message)
+    case "\${!#}" in
+      '#{pane_current_command}'|'#{pane_tty}') exec '$REAL_TMUX' -S '$SOCKET' "\$@" ;;
+    esac
     ;;
   capture-pane) exec '$REAL_TMUX' -S '$SOCKET' capture-pane -p -t "firstmate:fm-\$FM_LIVE_ID" -S -120 ;;
   kill-window) exec '$REAL_TMUX' -S '$SOCKET' kill-window -t "firstmate:fm-\$FM_LIVE_ID" ;;
@@ -289,7 +312,8 @@ if live_spawn ab-trust "$WT3" "$LAB/project3" "$FM_ABACUSAI_MODEL" 'Runtime veri
 then fail 'a launch parked on the trust dialog was accepted'; fi
 grep -q 'workspace-trust dialog' "$LAB/trust.log" || fail "wrong trust refusal: $(cat "$LAB/trust.log")"
 [ ! -e "$LAB/project-hook-ran" ] || fail "the project's hook ran without trust"
-[ "$(trusted)" = "$trust_before" ] || fail "the launch added a trusted workspace"
+trust_after=$(trusted) || fail 'could not read the final trust file'
+[ "$trust_after" = "$trust_before" ] || fail 'the launch changed the trust file'
 if [ "$BACKEND" = herdr ]; then
   [ "$(lab_panes)" = "$panes_before" ] || fail "the refused launch left a Herdr pane: $(lab_panes | tr '\n' ' ')"
 fi

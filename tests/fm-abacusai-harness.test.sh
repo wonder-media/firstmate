@@ -274,7 +274,7 @@ run_hook SessionEnd
   || fail 'the screen close was refused'
 [ "$(fm_busy_classify tmux fake:w abacusai worker "$state")" = 'idle abacusai-screen' ] || fail 'screen close not trusted for abacusai'
 [ "$(fm_busy_classify tmux fake:w cortex worker "$state")" = 'unknown source-mismatch' ] || fail 'another adapter trusted the abacusai screen close'
-"$ROOT/bin/fm-busy-event.sh" arm "$state" worker >/dev/null
+replacement_gen=$("$ROOT/bin/fm-busy-event.sh" arm "$state" worker)
 rm -f "$state/worker.turn-ended"
 run_hook Stop
 [ "$(fm_busy_classify tmux fake:w abacusai worker "$state")" = 'busy fm-spawn' ] || fail 'stale Stop cleared replacement'
@@ -292,19 +292,22 @@ mkdir -p "$fakeherdr"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n' "$TMP_ROOT/herdr.calls" > "$fakeherdr/herdr"
 chmod +x "$fakeherdr/herdr"
 : > "$TMP_ROOT/herdr.calls"
-run_hook UserPromptSubmit
-[ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'a non-Herdr launch called herdr'
 export HERDR_ENV=1 HERDR_PANE_ID=w9:p9 HERDR_BIN_PATH="$fakeherdr/herdr"
-run_hook UserPromptSubmit
-run_hook PostToolUse
-run_hook Stop
-run_hook SessionStart
-run_hook SessionEnd
+for event in SessionStart UserPromptSubmit PostToolUse Stop StopFailure SessionEnd; do
+  run_hook "$event"
+done
+[ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'retired hooks changed the replacement pane'
+fm_abacusai_write_settings "$ROOT/bin" "$state" worker "$replacement_gen" || fail 'replacement settings writer failed'
+HERDR_ENV=0 run_hook UserPromptSubmit
+[ ! -s "$TMP_ROOT/herdr.calls" ] || fail 'a non-Herdr launch called herdr'
+for event in SessionStart UserPromptSubmit PostToolUse Stop StopFailure SessionEnd; do
+  run_hook "$event"
+done
 unset HERDR_ENV HERDR_PANE_ID HERDR_BIN_PATH
 assert_grep 'pane report-agent w9:p9 --source firstmate:abacusai --agent abacusai --state working' "$TMP_ROOT/herdr.calls" 'working report missing'
 assert_grep 'pane report-agent w9:p9 --source firstmate:abacusai --agent abacusai --state idle' "$TMP_ROOT/herdr.calls" 'idle report missing'
 assert_grep 'pane release-agent w9:p9 --source firstmate:abacusai --agent abacusai' "$TMP_ROOT/herdr.calls" 'release missing'
-[ "$(grep -c . "$TMP_ROOT/herdr.calls")" = 5 ] || fail 'wrong Herdr report count'
+[ "$(grep -c . "$TMP_ROOT/herdr.calls")" = 6 ] || fail 'wrong Herdr report count'
 [ "$(grep -c -- '--state working' "$TMP_ROOT/herdr.calls")" = 2 ] || fail 'a tool use did not report working'
 pass "Herdr self-registration reports through the pane CLI and is a no-op elsewhere"
 

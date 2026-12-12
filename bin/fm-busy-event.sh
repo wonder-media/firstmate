@@ -64,6 +64,7 @@ usage:
   fm-busy-event.sh arm <state-dir> <id> [--state busy|idle|unknown] [--source S] [--event E]
   fm-busy-event.sh apply <state-dir> <id> <busy|idle|unknown> (--gen G | --current-gen) --source S --event E [--turn-ended] [--if-seq N]
   fm-busy-event.sh progress <state-dir> <id> --gen G
+  fm-busy-event.sh abacusai-session-start <state-dir> <id> --gen G
   fm-busy-event.sh stream <state-dir> <id> <open|progress|close> --gen G --request N
   fm-busy-event.sh retire <state-dir> <id> (--gen G | --current-gen)
 See the header comment for the full contract.
@@ -77,7 +78,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CMD=${1:-}
 case "$CMD" in
-  arm|apply|progress|stream|retire) shift ;;
+  arm|apply|progress|stream|retire|abacusai-session-start) shift ;;
   *) usage ;;
 esac
 
@@ -132,7 +133,7 @@ if [ "$CMD" = apply ] || [ "$CMD" = arm ]; then
   fm_busy_token_valid "$EVENT" || { echo "error: invalid --event" >&2; exit 1; }
 fi
 
-[ "$CMD" != progress ] || [ "$USE_CURRENT_GEN" = 0 ] || usage
+case "$CMD" in progress|abacusai-session-start) [ "$USE_CURRENT_GEN" = 0 ] || usage ;; esac
 if [ "$CMD" = stream ]; then
   [ "$USE_CURRENT_GEN" = 0 ] || usage
   fm_busy_stream_uint_valid "$REQUEST" || usage
@@ -274,6 +275,12 @@ if [ "$GEN" != "$CURRENT" ]; then
   echo "error: stale busy-state gen for $ID (event rejected)" >&2
   exit 1
 fi
+if [ "$CMD" = abacusai-session-start ]; then
+  . "$SCRIPT_DIR/fm-abacusai-lib.sh"
+  fm_abacusai_herdr_report idle
+  lock_release
+  exit 0
+fi
 if [ "$CMD" = retire ]; then
   if ! { rm -f "$GEN_FILE" "$REC" "$STATE/$ID.progress" && clear_stream_incarnation; }; then
     lock_release
@@ -365,5 +372,13 @@ fi
 umask "$old_umask"
 # Best effort: the record already settled, so a failed touch never refuses it.
 [ "$TURN_ENDED" = 0 ] || touch "$STATE/$ID.turn-ended" 2>/dev/null || true
+if [ "$SOURCE" = abacusai-hook ]; then
+  . "$SCRIPT_DIR/fm-abacusai-lib.sh"
+  case "$EVENT" in
+    user-prompt-submit|post-tool-use) fm_abacusai_herdr_report working ;;
+    stop|stop-failure) fm_abacusai_herdr_report idle ;;
+    session-end) fm_abacusai_herdr_report release ;;
+  esac
+fi
 lock_release
 exit 0

@@ -84,14 +84,16 @@ fm_abacusai_write_settings() {  # <fm-bin-dir> <state-dir> <id> <busy-gen>
   case "$gen" in ''|*[!A-Za-z0-9._-]*) echo 'error: invalid busy generation' >&2; return 1 ;; esac
   [ -d "$state" ] || { echo 'error: state directory missing' >&2; return 1; }
   state=$(cd "$state" && pwd -P) || return 1
-  prefix="$(_fm_abacusai_quote "$bin_dir/fm-busy-event.sh") apply $(_fm_abacusai_quote "$state") $(_fm_abacusai_quote "$id")"
+  prefix="$(_fm_abacusai_quote "$bin_dir/fm-busy-event.sh")"
+  local task
+  task="$(_fm_abacusai_quote "$state") $(_fm_abacusai_quote "$id")"
   suffix="--gen $(_fm_abacusai_quote "$gen") --source abacusai-hook"
-  start="$(_fm_abacusai_herdr_report idle)"
-  submit="$prefix busy $suffix --event user-prompt-submit >/dev/null 2>&1 || true; $(_fm_abacusai_herdr_report working)"
-  tool="$prefix busy $suffix --event post-tool-use >/dev/null 2>&1 || true; $(_fm_abacusai_herdr_report working)"
-  stop="$prefix idle $suffix --event stop --turn-ended >/dev/null 2>&1 || true; $(_fm_abacusai_herdr_report idle)"
-  failure="$prefix idle $suffix --event stop-failure --turn-ended >/dev/null 2>&1 || true; $(_fm_abacusai_herdr_report idle)"
-  end="$prefix idle $suffix --event session-end >/dev/null 2>&1 || true; $(_fm_abacusai_herdr_report release)"
+  start="$prefix abacusai-session-start $task --gen $(_fm_abacusai_quote "$gen") >/dev/null 2>&1 || true"
+  submit="$prefix apply $task busy $suffix --event user-prompt-submit >/dev/null 2>&1 || true"
+  tool="$prefix apply $task busy $suffix --event post-tool-use >/dev/null 2>&1 || true"
+  stop="$prefix apply $task idle $suffix --event stop --turn-ended >/dev/null 2>&1 || true"
+  failure="$prefix apply $task idle $suffix --event stop-failure --turn-ended >/dev/null 2>&1 || true"
+  end="$prefix apply $task idle $suffix --event session-end >/dev/null 2>&1 || true"
   final=$(fm_abacusai_settings_path "$state" "$id")
   temp=$(umask 077 && mktemp "$state/.$id.abacusai-settings.XXXXXX") || return 1
   if ! jq -n --arg start "$start" --arg submit "$submit" --arg tool "$tool" --arg stop "$stop" \
@@ -111,10 +113,14 @@ _fm_abacusai_quote() {  # <value>
   printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
-_fm_abacusai_herdr_report() {  # <working|idle|release>
-  local verb=report-agent tail="--state $1"
-  if [ "$1" = release ]; then verb=release-agent; tail=; fi
-  printf '%s' "if [ \"\${HERDR_ENV:-}\" = 1 ] && [ -n \"\${HERDR_PANE_ID:-}\" ]; then \"\${HERDR_BIN_PATH:-herdr}\" pane $verb \"\$HERDR_PANE_ID\" --source firstmate:abacusai --agent abacusai $tail >/dev/null 2>&1; fi; true"
+fm_abacusai_herdr_report() {
+  [ "${HERDR_ENV:-}" = 1 ] && [ -n "${HERDR_PANE_ID:-}" ] || return 0
+  local verb=report-agent
+  local -a args=(--state "$1")
+  if [ "$1" = release ]; then verb=release-agent; args=(); fi
+  . "$(dirname "${BASH_SOURCE[0]}")/fm-timeout-lib.sh"
+  fm_run_timed 2 "${HERDR_BIN_PATH:-herdr}" pane "$verb" "$HERDR_PANE_ID" \
+    --source firstmate:abacusai --agent abacusai ${args[@]+"${args[@]}"} >/dev/null 2>&1 || true
 }
 
 # _fm_abacusai_status_line <plain-screen>: the bottom-most status line as
