@@ -215,6 +215,26 @@ STATE="$XDG_STATE_HOME/herdr-core"
 mkdir -p "$STATE/stopped"
 printf '{}\n' > "$STATE/stopped/terminals.json"
 hold core lock "$STATE/live"
+lock_visible=$(python3 - "${HOLDERS[0]}" "$STATE/live/core.lock" <<'PYLOCK'
+import os
+import sys
+
+pid, path = sys.argv[1:]
+st = os.stat(path)
+expected = (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino)
+with open("/proc/locks") as locks:
+    for line in locks:
+        fields = line.split()
+        if fields[1:5] != ["FLOCK", "ADVISORY", "WRITE", pid]:
+            continue
+        major, minor, inode = fields[5].split(":")
+        if (int(major, 16), int(minor, 16), int(inode)) == expected:
+            print("yes")
+            break
+    else:
+        print("no")
+PYLOCK
+)
 printf '{}\n' > "$STATE/live/terminals.json"
 printf '{}\n' > "$STATE/live/core.json"
 
@@ -228,10 +248,14 @@ bash "$LAB" provision fm-hclab-quiet
 # The live core's own t1 shares only its address with the lab's t1.
 lab_terminal fm-hclab-quiet 7-quietscope
 rewrite_terminals "$STATE/live"
-printf 'transient\n' > "$STATE/live/terminals.tmp"
-bash "$LAB" teardown fm-hclab-quiet || fail "a live session's own terminals.json rewrite tripped teardown"
-[ ! -e "$FM_HC_LAB_DIR/fm-hclab-quiet" ] || fail 'passing teardown retained session'
-rm "$STATE/live/terminals.tmp"
+if [ "$lock_visible" = yes ]; then
+  printf 'transient\n' > "$STATE/live/terminals.tmp"
+  bash "$LAB" teardown fm-hclab-quiet || fail "a live session's own terminals.json rewrite tripped teardown"
+  [ ! -e "$FM_HC_LAB_DIR/fm-hclab-quiet" ] || fail 'passing teardown retained session'
+  rm "$STATE/live/terminals.tmp"
+else
+  trips fm-hclab-quiet
+fi
 
 # A lab write into a live session's terminals.json names the lab, so it trips.
 for mark in dir socket scope; do
@@ -297,9 +321,11 @@ bash "$LAB" provision fm-hclab-labnamed
 printf 'x\n' > "$STATE/fm-hclab-leaked/terminals.json"
 trips fm-hclab-labnamed
 
-bash "$LAB" provision fm-hclab-restarted
-kill "${HOLDERS[0]}"
-wait "${HOLDERS[0]}" 2>/dev/null || true
-hold core lock "$STATE/live"
-trips fm-hclab-restarted
+if [ "$lock_visible" = yes ]; then
+  bash "$LAB" provision fm-hclab-restarted
+  kill "${HOLDERS[0]}"
+  wait "${HOLDERS[0]}" 2>/dev/null || true
+  hold core lock "$STATE/live"
+  trips fm-hclab-restarted
+fi
 printf 'ok - live sessions keep their own terminals.json; every other write still trips\n'
