@@ -197,7 +197,14 @@ screen_text() {  # <id>
     fm_backend_visible_capture herdr "$(target_of "$1")"
   fi
 }
-lab_panes() { "$LAB/bin/herdr" pane list | jq -r '.result.panes[]?.pane_id' | sort; }
+lab_panes() (
+  set -o pipefail
+  "$LAB/bin/herdr" pane list | jq -ces '
+    select(length == 1) | .[0].result.panes | select(type == "array")
+    | map(.pane_id | if type == "string" and test("\\Aw[0-9]+:p[0-9]+\\z")
+                     then . else error("invalid Herdr pane ID") end)
+    | sort'
+)
 wait_file() {
   local path=$1 i
   for i in $(seq 1 360); do [ -s "$path" ] && return 0; sleep 0.5; done
@@ -290,14 +297,19 @@ pass "$VERSION: fm-control relaunch restarts from the brief, and an unobserved f
 
 # 4. An unknown model name falls back silently in abacusai; the gate refuses
 #    and closes the endpoint it opened.
-panes_before=$( [ "$BACKEND" = herdr ] && lab_panes)
+if [ "$BACKEND" = herdr ]; then
+  panes_before=$(lab_panes) || fail 'could not read the baseline Herdr pane inventory'
+  jq -e --arg pane "${T#*:}" 'index($pane) != null' <<< "$panes_before" >/dev/null \
+    || fail 'the baseline Herdr inventory omitted the task pane'
+fi
 WT2="$LAB/wt2"
 fm_git_worktree "$LAB/project2" "$WT2" ab-fallback
 if live_spawn ab-fallback "$WT2" "$LAB/project2" "no-such-model-$$" 'Runtime verification only. Reply with the single word ok.' > "$LAB/fallback.log" 2>&1
 then fail 'a router fallback launch was accepted'; fi
 grep -q 'fell back to its default router' "$LAB/fallback.log" || fail "wrong fallback refusal: $(cat "$LAB/fallback.log")"
 if [ "$BACKEND" = herdr ]; then
-  [ "$(lab_panes)" = "$panes_before" ] || fail "the refused launch left a Herdr pane: $(lab_panes | tr '\n' ' ')"
+  panes_after=$(lab_panes) || fail 'could not read the Herdr pane inventory after refusal'
+  [ "$panes_after" = "$panes_before" ] || fail "Herdr pane inventory changed from $panes_before to $panes_after"
 fi
 pass "$VERSION: an unknown model name refuses the spawn"
 
@@ -320,6 +332,7 @@ grep -q 'workspace-trust dialog' "$LAB/trust.log" || fail "wrong trust refusal: 
 trust_after=$(trusted) || fail 'could not read the final trust file'
 [ "$trust_after" = "$trust_before" ] || fail 'the launch changed the trust file'
 if [ "$BACKEND" = herdr ]; then
-  [ "$(lab_panes)" = "$panes_before" ] || fail "the refused launch left a Herdr pane: $(lab_panes | tr '\n' ' ')"
+  panes_after=$(lab_panes) || fail 'could not read the Herdr pane inventory after refusal'
+  [ "$panes_after" = "$panes_before" ] || fail "Herdr pane inventory changed from $panes_before to $panes_after"
 fi
 pass "$VERSION: the workspace-trust dialog fails the launch and is never answered"
