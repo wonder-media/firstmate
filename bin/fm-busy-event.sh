@@ -165,10 +165,11 @@ fi
 # stale bound for the whole wait - live writers repeatedly re-taking it, or an
 # mtime in the future - still ends in a lock-timeout refusal, about
 # FM_BUSY_LOCK_STALE_SECS + 2 seconds after the wait began.
+stale=${FM_BUSY_LOCK_STALE_SECS:-5}
+case "$stale" in ''|*[!0-9]*) stale=5 ;; esac
+stale=$((10#$stale))
 lock_acquire() {
-  local stale=${FM_BUSY_LOCK_STALE_SECS:-5} start now mtime age
-  case "$stale" in ''|*[!0-9]*) stale=5 ;; esac
-  stale=$((10#$stale))
+  local start now mtime age
   start=$(date +%s)
   while ! mkdir "$LOCK" 2>/dev/null; do
     now=$(date +%s)
@@ -224,13 +225,22 @@ fm_abacusai_herdr_report() {
   local verb=report-agent
   local -a args=(--state "$1")
   if [ "$1" = release ]; then verb=release-agent; args=(); fi
-  . "$SCRIPT_DIR/fm-backend.sh"
-  if fm_backend_validate_task_endpoint "$STATE/$ID.meta" "$ID" 2>/dev/null \
-    && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] && fm_backend_source herdr; then
-    local target=$FM_BACKEND_VALIDATED_TARGET
-    FM_BACKEND_HERDR_CALL_TIMEOUT=2 fm_backend_herdr_cli "${target%%:*}" pane "$verb" "${target#*:}" \
-      --source firstmate:abacusai --agent abacusai ${args[@]+"${args[@]}"} >/dev/null 2>&1 || true
-  fi
+  local mtime budget
+  mtime=$(lock_mtime "$LOCK") || return 0
+  budget=$((mtime + stale - $(date +%s) - 2))
+  [ "$budget" -gt 0 ] || return 0
+  [ "$budget" -le 2 ] || budget=2
+  . "$SCRIPT_DIR/fm-timeout-lib.sh"
+  (fm_exec_timed "$budget" 1 bash -c '
+    . "$1/fm-backend.sh"
+    fm_backend_validate_task_endpoint "$2" "$3" && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] &&
+      fm_backend_source herdr || exit 0
+    target=$FM_BACKEND_VALIDATED_TARGET
+    verb=$4
+    shift 4
+    unset FM_BACKEND_HERDR_CALL_TIMEOUT
+    fm_backend_herdr_cli "${target%%:*}" pane "$verb" "${target#*:}" --source firstmate:abacusai --agent abacusai "$@"
+  ' _ "$SCRIPT_DIR" "$STATE/$ID.meta" "$ID" "$verb" ${args[@]+"${args[@]}"}) >/dev/null 2>&1 || true
 }
 
 old_umask=$(umask)

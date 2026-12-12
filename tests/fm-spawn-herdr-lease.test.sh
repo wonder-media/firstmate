@@ -176,6 +176,10 @@ if [ -f "$d/launched-command" ]; then
       if [ ! -f "$d/submitted" ]; then
         hook=$(jq -er '.hooks.UserPromptSubmit[0].hooks[0].command' "$FM_HOME/state/$AB_TEST_ID.abacusai-settings.json")
         bash -c "$hook" </dev/null
+        if [ "$AB_TEST_MODE" = absent ]; then
+          echo "worker result" >> "$FM_FAKE_SLOT/README.md"
+          git -C "$FM_FAKE_SLOT" -c user.name=Worker -c user.email=worker@example.test commit -qam "worker result"
+        fi
         : > "$d/submitted"
       fi
       printf '%s\n' '────────────── Example Model • /project' '❯' '────'
@@ -194,6 +198,7 @@ fi
 exec "$(dirname "$0")/herdr.base" "$@"
 SH
     chmod +x "$dir/fakebin/abacusai" "$dir/fakebin/herdr"
+    : > "$dir/fake/session-lockable"
     rc=0
     out=$(AB_TEST_ID="$id" AB_TEST_MODE="$mode" FM_ABACUSAI_READY_POLLS=3 FM_ABACUSAI_POLL_INTERVAL=0 \
       run_lease_spawn "$dir" "$id" --harness abacusai --model 'Example Model') || rc=$?
@@ -202,6 +207,9 @@ SH
       expect_code 0 "$rc" "spawn refused delayed registration: $out"
     else
       [ "$rc" != 0 ] || fail 'spawn accepted an unregistered worker'
+      assert_present "$dir/fake/pane-gone" 'failed launch kept the pane'
+      assert_absent "$dir/fake/returned" 'rollback returned a lease containing a worker commit'
+      assert_contains "$out" "$dir/slot stays leased" 'rollback omitted the retained lease path'
       assert_contains "$out" 'did not confirm both positional brief submission and a live worker' 'wrong launch refusal'
     fi
   done
@@ -294,18 +302,15 @@ test_rolled_back_spawn_after_launch_names_the_lease_it_keeps() {
   pass "a spawn rolled back after its launch keeps the lease and names the command that releases it"
 }
 
-# abort_polytoken_spawn <id> <dirty|launch-fails> [session-lockable]: a
-# polytoken spawn aborts, either before its launch into a dirty copy or after a
-# launch that was not delivered into a clean copy, and asks Herdr to close its
-# own pane. Herdr closes it only when the session's presentation lock can be
-# taken, which needs the session's socket; without it the kill refuses and the
-# pane stays.
 abort_polytoken_spawn() {
   local id=$1 dir
   dir=$(make_lease_case "$id" polytoken)
   case "$2" in
     dirty) echo dirty >> "$dir/slot/README.md" ;;
-    launch-fails) : > "$dir/fake/launch-send-fails" ;;
+    hooks-exist)
+      mkdir -p "$dir/slot/.polytoken"
+      printf '/.polytoken/\n' >> "$dir/slot/.git/info/exclude"
+      printf '{}\n' > "$dir/slot/.polytoken/hooks.json" ;;
   esac
   [ -z "${3:-}" ] || : > "$dir/fake/session-lockable"
   LEASE_OUT=$(run_lease_spawn "$dir" "$id" --model zai/glm-5.3-flash --effort low)
@@ -315,7 +320,7 @@ abort_polytoken_spawn() {
 
 test_abort_returns_a_clean_lease_once_the_pane_is_gone() {
   local id=lease-pane-gone
-  abort_polytoken_spawn "$id" launch-fails session-lockable
+  abort_polytoken_spawn "$id" hooks-exist session-lockable
   [ "$LEASE_STATUS" -ne 0 ] || fail "spawn succeeded although its launch was not delivered"$'\n'"$LEASE_OUT"
   [ ! -e "$LEASE_DIR/home/state/$id.meta" ] || fail "the failed spawn kept its task record"
   assert_grep 'pane close' "$LEASE_DIR/fake/herdr-log" "the abort did not close its pane"$'\n'"$LEASE_OUT"

@@ -532,6 +532,7 @@ if out=$(abacusai_spawn ab-trust "$trust" '' --model "$MODEL" 2>&1); then
   fail 'a launch parked on the trust dialog was accepted'
 fi
 assert_contains "$out" 'workspace-trust dialog' "wrong trust refusal: $out"
+assert_absent "$home/state/ab-trust.abacusai-settings.json" 'rolled-back worker kept its hook settings'
 assert_present "$case_dir/ab-trust.pane/killed" 'trust-parked worker left running'
 [ "$(grep -c . "$case_dir/ab-trust.pane/enters")" = "$(grep -c . "$case_dir/ab-ok.pane/enters")" ] \
   || fail 'a key beyond the launch line reached the trust dialog'
