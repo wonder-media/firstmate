@@ -14,9 +14,12 @@
 #       the old gen are rejected as stale from then on.
 #
 #   apply <state-dir> <id> <busy|idle|unknown> (--gen G | --current-gen)
-#         --source S --event E [--turn-ended]
+#         --source S --event E [--turn-ended] [--if-seq N]
 #       Append one lifecycle event: validate the gen against the armed
 #       sidecar, advance seq under the lock, atomically replace the record.
+#       --if-seq applies the event only while the record still carries seq N
+#       for this gen, checked under the same lock, so a reading taken before
+#       a newer event never overwrites it; a moved record exits 3, unwritten.
 #       A non-busy event also clears active stream evidence and closes any
 #       request ordering record, so a settled or unknown worker never leaves
 #       an observation standing.
@@ -50,16 +53,18 @@
 #       ordering, so a persistence failure cannot leave observation active.
 #
 # Exit codes: 0 applied; 1 refused (stale gen, unarmed task, lock timeout,
-# invalid input); 2 usage. Adapter hook command lines append `|| true` so a
-# refusal never breaks the harness's own lifecycle.
+# invalid input); 2 usage; 3 not applied because --if-seq no longer matched.
+# Adapter hook command lines append `|| true` so a refusal never breaks the
+# harness's own lifecycle.
 set -u
 
 usage() {
   cat >&2 <<'EOF'
 usage:
   fm-busy-event.sh arm <state-dir> <id> [--state busy|idle|unknown] [--source S] [--event E]
-  fm-busy-event.sh apply <state-dir> <id> <busy|idle|unknown> (--gen G | --current-gen) --source S --event E [--turn-ended]
+  fm-busy-event.sh apply <state-dir> <id> <busy|idle|unknown> (--gen G | --current-gen) --source S --event E [--turn-ended] [--if-seq N]
   fm-busy-event.sh progress <state-dir> <id> --gen G
+  fm-busy-event.sh abacusai-session-start <state-dir> <id> --gen G
   fm-busy-event.sh stream <state-dir> <id> <open|progress|close> --gen G --request N
   fm-busy-event.sh retire <state-dir> <id> (--gen G | --current-gen)
 See the header comment for the full contract.
@@ -73,7 +78,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CMD=${1:-}
 case "$CMD" in
-  arm|apply|progress|stream|retire) shift ;;
+  arm|apply|progress|stream|retire|abacusai-session-start) shift ;;
   *) usage ;;
 esac
 
@@ -92,6 +97,7 @@ SOURCE=
 EVENT=
 STREAM_OP=
 REQUEST=
+IF_SEQ=
 if [ "$CMD" = apply ]; then
   NEW_STATE=${1:-}
   case "$NEW_STATE" in busy|idle|unknown) shift ;; *) usage ;; esac
@@ -112,6 +118,12 @@ while [ $# -gt 0 ]; do
     --event) EVENT=${2:-}; shift 2 || usage ;;
     --turn-ended) [ "$CMD" = apply ] || usage; TURN_ENDED=1; shift ;;
     --request) REQUEST=${2:-}; shift 2 || usage ;;
+    --if-seq)
+      [ "$CMD" = apply ] || usage
+      IF_SEQ=${2:-}
+      case "$IF_SEQ" in ''|*[!0-9]*) usage ;; esac
+      shift 2
+      ;;
     *) usage ;;
   esac
 done
@@ -121,7 +133,7 @@ if [ "$CMD" = apply ] || [ "$CMD" = arm ]; then
   fm_busy_token_valid "$EVENT" || { echo "error: invalid --event" >&2; exit 1; }
 fi
 
-[ "$CMD" != progress ] || [ "$USE_CURRENT_GEN" = 0 ] || usage
+case "$CMD" in progress|abacusai-session-start) [ "$USE_CURRENT_GEN" = 0 ] || usage ;; esac
 if [ "$CMD" = stream ]; then
   [ "$USE_CURRENT_GEN" = 0 ] || usage
   fm_busy_stream_uint_valid "$REQUEST" || usage
@@ -153,10 +165,12 @@ fi
 # stale bound for the whole wait - live writers repeatedly re-taking it, or an
 # mtime in the future - still ends in a lock-timeout refusal, about
 # FM_BUSY_LOCK_STALE_SECS + 2 seconds after the wait began.
+stale=${FM_BUSY_LOCK_STALE_SECS:-5}
+case "$stale" in ''|*[!0-9]*) stale=5 ;; esac
+stale=$((10#$stale))
+[ "$stale" -ge 4 ] || stale=4
 lock_acquire() {
-  local stale=${FM_BUSY_LOCK_STALE_SECS:-5} start now mtime age
-  case "$stale" in ''|*[!0-9]*) stale=5 ;; esac
-  stale=$((10#$stale))
+  local start now mtime age
   start=$(date +%s)
   while ! mkdir "$LOCK" 2>/dev/null; do
     now=$(date +%s)
@@ -206,6 +220,30 @@ clear_stream() {
 
 clear_stream_incarnation() {
   rm -f "$STATE/$ID.model-stream" "$STATE/$ID.model-stream-order" "$STATE/$ID.model-progress"
+}
+
+fm_abacusai_herdr_report() {
+  local verb=report-agent
+  local -a args=(--state "$1")
+  if [ "$1" = release ]; then verb=release-agent; args=(); fi
+  local mtime budget
+  mtime=$(lock_mtime "$LOCK") || return 0
+  budget=$((mtime + stale - $(date +%s) - 2))
+  [ "$budget" -gt 0 ] || return 0
+  [ "$budget" -le 2 ] || budget=2
+  # shellcheck source=bin/fm-timeout-lib.sh
+  . "$SCRIPT_DIR/fm-timeout-lib.sh"
+  # shellcheck disable=SC2016 # The child Bash expands its own positional parameters.
+  (fm_exec_timed "$budget" 1 bash -c '
+    . "$1/fm-backend.sh"
+    fm_backend_validate_task_endpoint "$2" "$3" && [ "$FM_BACKEND_VALIDATED_BACKEND" = herdr ] &&
+      fm_backend_source herdr || exit 0
+    target=$FM_BACKEND_VALIDATED_TARGET
+    verb=$4
+    shift 4
+    unset FM_BACKEND_HERDR_CALL_TIMEOUT
+    fm_backend_herdr_cli "${target%%:*}" pane "$verb" "${target#*:}" --source firstmate:abacusai --agent abacusai "$@"
+  ' _ "$SCRIPT_DIR" "$STATE/$ID.meta" "$ID" "$verb" ${args[@]+"${args[@]}"}) >/dev/null 2>&1 || true
 }
 
 old_umask=$(umask)
@@ -262,6 +300,11 @@ if [ "$GEN" != "$CURRENT" ]; then
   umask "$old_umask"
   echo "error: stale busy-state gen for $ID (event rejected)" >&2
   exit 1
+fi
+if [ "$CMD" = abacusai-session-start ]; then
+  fm_abacusai_herdr_report idle
+  lock_release
+  exit 0
 fi
 if [ "$CMD" = retire ]; then
   if ! { rm -f "$GEN_FILE" "$REC" "$STATE/$ID.progress" && clear_stream_incarnation; }; then
@@ -337,6 +380,11 @@ if [ -f "$REC" ]; then
       ;;
   esac
 fi
+if [ -n "$IF_SEQ" ] && [ "$OLD_SEQ" != "$IF_SEQ" ]; then
+  lock_release
+  umask "$old_umask"
+  exit 3
+fi
 write_record "$GEN" $((OLD_SEQ + 1)) || {
   lock_release
   umask "$old_umask"
@@ -349,5 +397,14 @@ fi
 umask "$old_umask"
 # Best effort: the record already settled, so a failed touch never refuses it.
 [ "$TURN_ENDED" = 0 ] || touch "$STATE/$ID.turn-ended" 2>/dev/null || true
+if [ "$SOURCE" = abacusai-hook ]; then
+  case "$EVENT" in
+    user-prompt-submit|post-tool-use) fm_abacusai_herdr_report working ;;
+    stop|stop-failure) fm_abacusai_herdr_report idle ;;
+    session-end) fm_abacusai_herdr_report release ;;
+  esac
+elif [ "$SOURCE:$EVENT:$NEW_STATE" = abacusai-screen:interrupt:idle ] && [ -n "$IF_SEQ" ] && [ "$USE_CURRENT_GEN" = 0 ]; then
+  fm_abacusai_herdr_report idle
+fi
 lock_release
 exit 0

@@ -21,6 +21,9 @@
 # it. Equal merge bases anchor on the local <default>, as does a local <default>
 # that already contains the branch, whose empty review says why; two unrelated
 # merge bases are reported and anchor there too.
+# The same opt-in anchors a local-only ship with a recorded base_branch= that
+# way on <base_branch>, the local branch bin/fm-merge-local.sh lands it on; any
+# other task with a recorded base keeps origin/<base_branch>.
 # When state/<id>.meta records pr= as a GitHub pull-request URL, a Forgejo
 # pull-request URL (addressed /pulls/<n> but served by the instance as the
 # same refs/pull/<n>/head ref), or a bare number for an open PR, the compare
@@ -106,7 +109,8 @@ if ! git check-ref-format --branch "$BRANCH" >/dev/null 2>&1; then
 fi
 if ! git -C "$WT" rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null; then
   WANT=$BRANCH
-  BRANCH=$(git -C "$WT" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+  BRANCH=$(git -C "$WT" symbolic-ref --quiet HEAD 2>/dev/null || true)
+  BRANCH=${BRANCH#refs/heads/}
   [ -n "$BRANCH" ] || { echo "error: ship branch $WANT does not exist and worktree $WT is detached" >&2; exit 1; }
   git -C "$WT" rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null || { echo "error: branch $BRANCH does not exist in $WT" >&2; exit 1; }
 fi
@@ -165,7 +169,7 @@ resolve_pr_head() {
 
 PR_URL=$(grep '^pr=' "$META" | tail -1 | cut -d= -f2- || true)
 PR_HEAD_RECORDED=$(grep '^pr_head=' "$META" | tail -1 | cut -d= -f2- || true)
-COMPARE_REF=$BRANCH
+COMPARE_REF="refs/heads/$BRANCH"
 if [ -n "$PR_URL" ]; then
   if PR_HEAD=$(resolve_pr_head "$PR_URL" "$PR_HEAD_RECORDED"); then
     COMPARE_REF=$PR_HEAD
@@ -185,12 +189,12 @@ merge_base_with_compare() { # <rev>
 resolve_review_base() {
   local local_rev origin_rev compare_rev mb_local mb_origin
   if fm_mode_publishes "$MODE"; then
-    printf '%s' "origin/$DEFAULT"
+    printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
   local_rev=$(git -C "$WT" rev-parse --verify --quiet "refs/heads/$DEFAULT^{commit}" 2>/dev/null || true)
   if [ -z "$local_rev" ]; then
-    printf '%s' "origin/$DEFAULT"
+    printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
   origin_rev=$(git -C "$WT" rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT^{commit}" 2>/dev/null || true)
@@ -199,42 +203,48 @@ resolve_review_base() {
   mb_origin=
   [ -z "$origin_rev" ] || mb_origin=$(merge_base_with_compare "$origin_rev")
   if [ -n "$mb_local" ] && [ "$mb_local" = "$compare_rev" ]; then
-    echo "note: $DEFAULT already contains $COMPARE_REF, so there is nothing left to review against it" >&2
+    echo "note: $DEFAULT already contains ${COMPARE_REF#refs/heads/}, so there is nothing left to review against it" >&2
   fi
   if [ -z "$mb_origin" ] || [ "$mb_local" = "$mb_origin" ] \
     || { [ -n "$mb_local" ] && git -C "$WT" merge-base --is-ancestor "$mb_origin" "$mb_local" 2>/dev/null; }; then
-    printf '%s' "$DEFAULT"
+    printf '%s' "refs/heads/$DEFAULT"
     return 0
   fi
   if [ -z "$mb_local" ] || git -C "$WT" merge-base --is-ancestor "$mb_local" "$mb_origin" 2>/dev/null; then
-    printf '%s' "origin/$DEFAULT"
+    printf '%s' "refs/remotes/origin/$DEFAULT"
     return 0
   fi
-  echo "note: $DEFAULT and origin/$DEFAULT meet $COMPARE_REF at unrelated commits, so neither is the tighter anchor; anchoring on $DEFAULT" >&2
-  printf '%s' "$DEFAULT"
+  echo "note: $DEFAULT and origin/$DEFAULT meet ${COMPARE_REF#refs/heads/} at unrelated commits, so neither is the tighter anchor; anchoring on $DEFAULT" >&2
+  printf '%s' "refs/heads/$DEFAULT"
 }
 
 if git -C "$PROJ" remote get-url origin >/dev/null 2>&1; then
   # Update the remote-tracking ref itself; a bare single-branch fetch can leave
   # origin/<default> stale on some Git versions and only refresh FETCH_HEAD.
   git -C "$WT" fetch origin "+refs/heads/$DEFAULT:refs/remotes/origin/$DEFAULT" --quiet
-  BASE="origin/$DEFAULT"
-  if [ -z "$RECORDED_BASE" ] && [ -e "$CONFIG/spawn-base-primary-checkout" ]; then
-    # shellcheck source=bin/fm-dod-lib.sh
-    . "$SCRIPT_DIR/fm-dod-lib.sh"
+  BASE="refs/remotes/origin/$DEFAULT"
+  if [ -e "$CONFIG/spawn-base-primary-checkout" ]; then
     MODE=$(grep '^mode=' "$META" | tail -1 | cut -d= -f2- || true)
-    BASE=$(resolve_review_base)
+    if [ -z "$RECORDED_BASE" ] || [ "$MODE" = local-only ]; then
+      # shellcheck source=bin/fm-dod-lib.sh
+      . "$SCRIPT_DIR/fm-dod-lib.sh"
+      BASE=$(resolve_review_base)
+    fi
   fi
 else
-  BASE="$DEFAULT"
+  BASE="refs/heads/$DEFAULT"
 fi
 
 git -C "$WT" rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || { echo "error: base $BASE does not exist in $WT" >&2; exit 1; }
 git -C "$WT" rev-parse --verify --quiet "$COMPARE_REF^{commit}" >/dev/null || { echo "error: compare ref $COMPARE_REF does not resolve in $WT" >&2; exit 1; }
 
-echo "diff base: $BASE"
+case "$BASE" in
+  refs/remotes/*) display_base=${BASE#refs/remotes/} ;;
+  *) display_base=${BASE#refs/heads/} ;;
+esac
+echo "diff base: $display_base"
 if git -C "$WT" diff --quiet "$BASE...$COMPARE_REF" --; then
-  echo "no changes vs $BASE"
+  echo "no changes vs $display_base"
   exit 0
 fi
 
