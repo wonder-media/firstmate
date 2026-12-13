@@ -1,0 +1,41 @@
+5fc0377ea5994a3e1edb91cf24f07f4fce21cdfa 7d7e134a27f5603324063eb1b170c3eb86277496 5091e53005fb96dc7f04ef151b36e572f38dbc76 Merge Kun's upstream main through 5091e530
+15
+{run-worktree}/.verify1212/fm-lab.TfEdRh
+bin/fm-cd-pretool-check.sh --command cd projects/demo -> exit 2
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-cd] a persistent top-level directory cha
+FM_TASK_ID=w
+bin/fm-cd-pretool-check.sh --command cd projects/demo -> exit 0
+
+bin/fm-subagent-pretool-check.sh --tool SwArM -> exit 2
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[subagent-dispatch] the firstmate primary dispatches
+bin/fm-subagent-pretool-check.sh --tool manage_subagents -> exit 0
+
+bin/fm-subagent-pretool-check.sh --tool manage_task -> exit 0
+
+kind=ship
+mode=local-only
+branch=fm/demo
+project={run-worktree}/.verify1212/fm-lab.TfEdRh/projects/demo
+worktree={run-worktree}/.verify1212/fm-lab.TfEdRh/worker
+spawn_gen=g1
+base_branch=feature/hub
+
+local_done_head=e1c598bab6725ff453a4330b14bafb4102d0e122
+diff base: feature/hub
+ approved.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/approved.txt b/approved.txt
+new file mode 100644
+index 0000000..367ff43
+--- /dev/null
++++ b/approved.txt
+@@ -0,0 +1 @@
++approved
+merged fm/demo into local feature/hub (964bbbcffcc1974e679bc2ae05cee32a838731c3 -> e1c598b) in {run-worktree}/.verify1212/fm-lab.TfEdRh/projects/demo
+e1c598bab6725ff453a4330b14bafb4102d0e122 refs/heads/feature/hub
+e1c598bab6725ff453a4330b14bafb4102d0e122 refs/heads/fm/demo
+4702e0f3677fd30609be09478df3b465bc735275 refs/heads/main
+4702e0f3677fd30609be09478df3b465bc735275 refs/tags/feature/hub
+964bbbcffcc1974e679bc2ae05cee32a838731c3 refs/tags/fm/demo
+error: {run-worktree}/.verify1212/fm-lab.TfEdRh/projects/demo is on 'main', but task demo lands on its recorded base branch 'feature/hub'; check out feature/hub in {run-worktree}/.verify1212/fm-lab.TfEdRh/projects/demo before retrying, because the base named at intake is the landing branch and is not re-pointed here

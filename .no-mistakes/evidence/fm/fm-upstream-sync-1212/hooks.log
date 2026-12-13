@@ -1,0 +1,17 @@
+600 {run-worktree}/.verify1212/fm-lab.TfEdRh/state/worker.abacusai-settings.json
+SessionStart
+v1 gen=g1797115622.62449.9523 seq=1 state=busy source=fm-spawn event=launch-brief ts=1797115622
+UserPromptSubmit
+v1 gen=g1797115622.62449.9523 seq=2 state=busy source=abacusai-hook event=user-prompt-submit ts=1797115623
+Stop
+v1 gen=g1797115622.62449.9523 seq=3 state=idle source=abacusai-hook event=stop ts=1797115623
+PostToolUse
+v1 gen=g1797115622.62449.9523 seq=4 state=busy source=abacusai-hook event=post-tool-use ts=1797115623
+StopFailure
+v1 gen=g1797115622.62449.9523 seq=5 state=idle source=abacusai-hook event=stop-failure ts=1797115623
+SessionEnd
+v1 gen=g1797115622.62449.9523 seq=6 state=idle source=abacusai-hook event=session-end ts=1797115623
+Rearm and replay old Stop
+g1797115624.66066.17880
+Stop
+v1 gen=g1797115624.66066.17880 seq=1 state=busy source=fm-spawn event=launch-brief ts=1797115624

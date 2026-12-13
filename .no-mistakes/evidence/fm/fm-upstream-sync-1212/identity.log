@@ -1,0 +1,10 @@
+ 6717 agy
+comm agy
+agy --help exit 0
+Usage of agy:
+  --add-dir                       Add a directory to the workspace (repeatable) (default [])
+exe argv0=[John Doe/antigravity-cli/1.5.6/antigravity] -> agent
+exe argv0=[John Doe/other/antigravity-helper] -> other
+exe argv0=[] -> other
+active 6804 readable
+after wait 6804 dead
