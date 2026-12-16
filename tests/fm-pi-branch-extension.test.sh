@@ -5268,9 +5268,15 @@ function verdicts() {
 
 function expectRoute(label, presented, span, toBranch) {
   stage("mate", presented, span);
-  const [pi, host] = verdicts();
-  if (pi !== toBranch || host !== toBranch) {
-    throw new Error(`${label}: expected ${toBranch ? "branch" : "main"}, got pi=${pi} host=${host}`);
+  const reason = `signal: ${state}/mate.status`;
+  for (const attendedHost of [false, true]) {
+    const verdict = branchOfferForWake(state, reason, false, attendedHost);
+    if (verdict.eligible !== toBranch || verdict.scope.eligibleSeqs.includes("1") !== toBranch) {
+      throw new Error(`${label}: wrong routing (attendedHost=${attendedHost}): ${JSON.stringify(verdict)}`);
+    }
+    if (!branchOfferForWake(state, reason, true, attendedHost).eligible) {
+      throw new Error(`${label}: away routing changed (attendedHost=${attendedHost})`);
+    }
   }
 }
 
@@ -5288,19 +5294,41 @@ expectRoute("same-key update to an open decision", hold,
 expectRoute("same-key update behind a readable time stamp", hold,
   "working [at=10:30] [key=old-hold]: still gathering evidence\n", false);
 expectRoute("key-less blocked line", hold, "blocked: cannot reach the forge\n", false);
-expectRoute("resolution of an open decision", hold, "resolved [key=old-hold]: answered\n", false);
+expectRoute("informational span closing an already presented hold",
+  "needs-decision [key=captain-hold-child-1]: choose an option\n",
+  "working: dispatched a worker\nnote: logged a task\npaused: waiting for CI\n" +
+  "resolved [key=captain-hold-child-1]: captain hold child: answered\ndone: sample-c merged\n", true);
+expectRoute("decision opened and closed within one span", "",
+  "needs-decision [key=new-call]: choose\nresolved [key=new-call]: answered\n", false);
 expectRoute("key-less resolution beside an unrelated open hold", hold, "resolved: routine follow-up\n", true);
 expectRoute("key-less resolution of an open unkeyed decision", "needs-decision: pick an option\n",
-  "resolved: answered\n", false);
+  "resolved: answered\n", true);
 expectRoute("keyed resolution of a never-open key", hold, "resolved [key=never-open]: nothing to close\n", true);
-expectRoute("resolution after a bare resolved word left the unkeyed decision open",
-  "needs-decision: choose\nresolved\n", "resolved: answered\n", false);
+expectRoute("unclassifiable bare resolution", "needs-decision: choose\n", "resolved\n", false);
+expectRoute("failure followed by routine progress", "", "failed: child lost access\nworking: another task\n", false);
+expectRoute("unknown status", "", "done: sample-d merged\nholding: please read this\n", false);
 expectRoute("captain-held declaration", "working: history\n", "captain-held [key=parked]: deferred to Monday\n", false);
 
-// The host decides the whole close through the offer rule, which must agree.
+stage("mate", hold, "");
+writeFileSync(`${state}/.wake-queue`, "1\t1\tsignal\tmate.turn-ended\tsignal: mate.turn-ended\n");
+for (const attendedHost of [false, true]) {
+  if (!branchOfferForWake(state, `signal: ${state}/mate.turn-ended`, false, attendedHost).eligible) {
+    throw new Error("a turn-end marker with no new status did not reach the branch");
+  }
+}
+
+// A routine second-mate row cannot carry a marked decision or a check trigger.
 stage("mate", hold, "done: sample-c PR merged\n");
-if (!branchOfferForWake(state, `signal: ${state}/mate.status`, false, true).eligible) {
-  throw new Error("the attended-host offer kept a routine second-mate close on main behind an unrelated hold");
+const batch = `signal: ${state}/mate.status ${state}/crew.status`;
+appendFileSync(`${state}/.wake-queue`,
+  "\n1\t2\tsignal\tcrew.status\tneeds-decision: crew.status\n1\t3\tcheck\tpr-health\tcheck: pr-health\n");
+for (const attendedHost of [false, true]) {
+  for (const reason of [batch, "check: pr-health"]) {
+    const verdict = branchOfferForWake(state, reason, false, attendedHost);
+    if (verdict.eligible || verdict.scope.eligibleSeqs.join() !== "1") {
+      throw new Error(`main-only trigger changed (attendedHost=${attendedHost}): ${JSON.stringify(verdict)}`);
+    }
+  }
 }
 
 // Without a readable cursor the whole log is the span, so routing falls back
