@@ -5287,6 +5287,10 @@ expectRoute("unrelated open hold stamped with a readable time", "needs-decision 
   "done: sample-a PR merged\n", true);
 expectRoute("routine note that only mentions an open key in prose", hold,
   "done: sample-a merged, unrelated to [key=old-hold]\n", true);
+expectRoute("routine progress with continuation prose", hold,
+  "done: logged a task\nDetails recorded in the backlog\nNext review: Friday\nhttps://example.org/tasks\n", true);
+expectRoute("blocker embedded after continuation prose", hold,
+  "note: logged a task\nDetails recorded in the backlog\nblocked [at=10:30]: missing access\ndone: filed report\n", false);
 expectRoute("mixed routine and decision span", hold,
   "done: sample-b PR merged\nneeds-decision [key=new-call]: pick an option\n", false);
 expectRoute("same-key update to an open decision", hold,

@@ -344,7 +344,7 @@ function readPresentationCursor(state: string): Map<string, { ident: string; off
 
 // A resolution of a previously presented decision brings no new ask. If the
 // span also opens a decision or has an update for a still-open key, main takes
-// the batch. Only known status lines may stay off main.
+// the batch. Only known status declarations may stay off main.
 function secondmateSpanNeedsMain(
   open: ReadonlyMap<string, string>,
   span: readonly string[],
@@ -352,11 +352,17 @@ function secondmateSpanNeedsMain(
   resolveVerb: string,
   heldVerb: string,
 ): boolean {
-  for (const line of span) {
+  for (const [index, line] of span.entries()) {
     const unstamped = statusLineUnstamped(line);
     const verb = statusLineVerb(unstamped);
-    if (!unstamped.includes(":") || !informationalVerbs.has(verb) ||
-      ["needs-decision", "blocked", "failed", heldVerb].includes(verb)) return true;
+    const colon = unstamped.indexOf(":");
+    if (colon >= 0 && ["needs-decision", "blocked", "failed", heldVerb].includes(verb)) return true;
+    if (colon < 0 || !informationalVerbs.has(verb)) {
+      if (index === 0) return true;
+      if (colon >= 0 && /^(?:\s|$)/.test(unstamped.slice(colon + 1)) &&
+        (/^[a-z][a-z-]*$/.test(verb) || /(?:^|\s)corr(?:=|\s|$)/.test(verb))) return true;
+      continue;
+    }
     const key = verb === resolveVerb ? decisionKey(line) : declaredDecisionKey(line);
     if (key === null || (key !== undefined && open.has(key))) return true;
   }

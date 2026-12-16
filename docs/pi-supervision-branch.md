@@ -120,7 +120,8 @@ Attended, the branch may handle a span containing only `done`, `working`, `note`
 A turn-end marker with no new status lines is also eligible.
 The branch records any result main needs through the [outcome path](#how-outcomes-reach-main).
 A resolution that closes an already presented decision is eligible.
-A decision, blocker, failure, captain-held declaration, unrecognized line, or update naming a still-open decision keeps the whole close on main.
+Continuation prose belongs to the preceding status declaration.
+A decision, blocker, failure, captain-held declaration, unknown status verb, span starting with undeclared text, or update naming a still-open decision keeps the whole close on main.
 An unrelated open decision by itself leaves an informational span eligible.
 The status-presentation cursor bounds that span, and a missing or unmatched cursor falls back to the whole log.
 Single-task crewmate signals keep their existing Pi payload and attended-host whole-log rules, except that the TypeScript decision fold now ignores bare transition words without a colon or complete key token, matching `bin/fm-classify-lib.sh` on both crewmate and second-mate logs.
