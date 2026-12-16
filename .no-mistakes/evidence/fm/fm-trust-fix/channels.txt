@@ -1,0 +1,40 @@
+Claude Code local channel exercise {run-worktree}/.l/.treehouse/sample-ad7681/1/sample {
+  "feedbackDrafts": "off",
+  "permissions": {
+    "additionalDirectories": [
+      "{run-worktree}/.l/state/operational-inbox",
+      "{run-worktree}/.l/state/scout-two.inbox",
+      "{run-worktree}/.agents/skills"
+    ],
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true
+  },
+  "sandbox": {
+    "filesystem": {
+      "allowWrite": [
+        "{run-worktree}/.l/data/scout-two"
+      ]
+    },
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  }
+}
+Done
+('Read', {'file_path': '{run-worktree}/.l/state/operational-inbox/1797394835-3fc66e0f0390a94b.msg', 'limit': 5}) 1	⁣FIRSTMATE_OP: v1 launch-brief: # Current worker role contract
+2	You are a crewmate: an autonomous worker agent managed by firstmate.
+3	This section establishes your current identity before every project or task instruction below and supersedes any
+('Read', {'file_path': '{run-worktree}/.l/state/scout-two.inbox/001.msg', 'limit': 5}) 1	STEER_OK
+('Read', {'file_path': '{run-worktree}/.agents/skills/scout-completion/SKILL.md', 'limit': 5}) 1	---
+2	name: scout-completion
+3	description: Load when a scout reports completion, presents a visual artifact for iteration, or is being considered for promotion to implementation.
+4	user-invocable: false
+5	metadata:
+('Bash', {'command': 'echo REPORT_OK > {run-worktree}/.l/data/scout-two/report.md'}) (Bash completed with no output)
+{run-worktree}/.l/data/scout-two/report.md REPORT_OK
+
