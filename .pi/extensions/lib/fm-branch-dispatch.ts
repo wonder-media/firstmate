@@ -288,9 +288,9 @@ function openDecisions(
 ): Map<string, "needs-decision" | "blocked"> {
   const open = new Map<string, "needs-decision" | "blocked">();
   for (const line of lines) {
-    const unstamped = statusLineUnstamped(line);
-    if (!hasStatusDeclarationMarker(unstamped)) continue;
-    const verb = statusLineVerb(line);
+    const declaration = statusDeclaration(line);
+    if (!declaration?.transition) continue;
+    const { verb } = declaration;
     if (!["needs-decision", "blocked", resolveVerb, heldVerb].includes(verb)) continue;
     const key = decisionKey(line);
     if (!key) continue;
@@ -303,8 +303,10 @@ function openDecisions(
   return open;
 }
 
-function hasStatusDeclarationMarker(unstamped: string): boolean {
-  return unstamped.includes(":") || /\[key=.*\]/.test(unstamped);
+function statusDeclaration(line: string) {
+  const match = /^\s*([a-z][a-z-]*)((?:\s*\[[^\]]*\]|\s+corr=[a-fA-F0-9]{16})*)\s*(:(?!\/\/)|$)/.exec(line);
+  if (!match) return undefined;
+  return { verb: match[1], transition: match[3] === ":" || match[2].includes("[key=") };
 }
 
 function nonBlankLines(text: string): string[] {
@@ -357,20 +359,14 @@ function secondmateSpanNeedsMain(
   heldVerb: string,
 ): boolean {
   for (const [index, line] of span.entries()) {
-    const unstamped = statusLineUnstamped(line);
-    if (!hasStatusDeclarationMarker(unstamped)) {
+    const declaration = statusDeclaration(line);
+    if (!declaration) {
       if (index === 0) return true;
       continue;
     }
-    const verb = statusLineVerb(unstamped);
-    if (["needs-decision", "blocked", "failed", heldVerb].includes(verb)) return true;
-    if (!informationalVerbs.has(verb)) {
-      const colon = unstamped.indexOf(":");
-      if (index === 0 || colon < 0 || declaredDecisionKey(line) !== undefined ||
-        (/^(?:\s|$)/.test(unstamped.slice(colon + 1)) &&
-          (/^[a-z][a-z-]*$/.test(verb) || /(?:^|\s)corr(?:=|\s|$)/.test(verb)))) return true;
-      continue;
-    }
+    const { verb, transition } = declaration;
+    if (!informationalVerbs.has(verb) || ["needs-decision", "blocked", "failed", heldVerb].includes(verb) ||
+      (verb === resolveVerb && !transition)) return true;
     const key = verb === resolveVerb ? decisionKey(line) : declaredDecisionKey(line);
     if (key === null || (key !== undefined && open.has(key))) return true;
   }

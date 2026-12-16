@@ -120,8 +120,9 @@ Attended, the branch may handle a span containing only `done`, `working`, `note`
 A turn-end marker with no new status lines is also eligible.
 The branch records any result main needs through the [outcome path](#how-outcomes-reach-main).
 A resolution that closes an already presented decision is eligible.
-A status verb with a complete `[key=…]` token counts as a declaration even without a colon.
-Continuation prose belongs to the preceding status declaration.
+A declaration starts with one lowercase status verb, optionally followed by bracketed markers or a correlation token, then a colon or the end of the line.
+A complete `[key=…]` marker allows a decision to open or close without a colon.
+Continuation prose belongs to the preceding declaration, even when it mentions a key mid-sentence.
 A decision, blocker, failure, captain-held declaration, unknown status verb, span starting with undeclared text, or update naming a still-open decision keeps the whole close on main.
 An unrelated open decision by itself leaves an informational span eligible.
 The status-presentation cursor bounds that span, and a missing or unmatched cursor falls back to the whole log.

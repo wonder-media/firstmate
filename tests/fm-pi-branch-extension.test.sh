@@ -5289,6 +5289,14 @@ expectRoute("routine note that only mentions an open key in prose", hold,
   "done: sample-a merged, unrelated to [key=old-hold]\n", true);
 expectRoute("routine progress with continuation prose", hold,
   "done: logged a task\nDetails recorded in the backlog\nNext review: Friday\nhttps://example.org/tasks\n", true);
+expectRoute("continuation prose merely mentions keys", hold,
+  "done: logged a task\nDetails recorded under [key=other]\nsee also [key=old-hold]: prior discussion\n", true);
+expectRoute("a marker followed by prose does not close a decision", hold,
+  "note: logged a task\nresolved [key=old-hold] in another project\nworking [key=old-hold]: checking\n", false);
+expectRoute("embedded failure with a wait marker", hold,
+  "working: dispatched a worker\nfailed [wait=ci]\n", false);
+expectRoute("correlated keyed blocker after routine progress", hold,
+  "note: logged a task\nblocked corr=0123456789abcdef [key=access]: unavailable\n", false);
 expectRoute("blocker embedded after continuation prose", hold,
   "note: logged a task\nDetails recorded in the backlog\nblocked [at=10:30]: missing access\ndone: filed report\n", false);
 for (const verb of ["blocked", "needs-decision", "failed", "captain-held", "holding"]) {
