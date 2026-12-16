@@ -5291,6 +5291,18 @@ expectRoute("routine progress with continuation prose", hold,
   "done: logged a task\nDetails recorded in the backlog\nNext review: Friday\nhttps://example.org/tasks\n", true);
 expectRoute("blocker embedded after continuation prose", hold,
   "note: logged a task\nDetails recorded in the backlog\nblocked [at=10:30]: missing access\ndone: filed report\n", false);
+for (const verb of ["blocked", "needs-decision", "failed", "captain-held", "holding"]) {
+  expectRoute(`embedded keyed ${verb} without a colon`, "",
+    `done: logged a task\n${verb} [key=access]\n`, false);
+}
+expectRoute("colonless update names an open key", hold,
+  "done: logged a task\nworking [at=10:30] [key=old-hold]\n", false);
+expectRoute("colonless resolution closes a presented key", hold,
+  "done: logged a task\nresolved [key=old-hold]\n", true);
+expectRoute("invalid colonless resolution cannot be treated as prose", hold,
+  "done: logged a task\nresolved [key=bad key]\n", false);
+expectRoute("colonless routine declaration with prose", hold,
+  "note [key=other]\nDetails recorded in the backlog\n", true);
 expectRoute("mixed routine and decision span", hold,
   "done: sample-b PR merged\nneeds-decision [key=new-call]: pick an option\n", false);
 expectRoute("same-key update to an open decision", hold,
