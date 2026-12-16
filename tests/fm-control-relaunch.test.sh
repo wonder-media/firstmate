@@ -3225,12 +3225,14 @@ test_rex_claude_relaunch_resumes_the_recorded_conversation() {
   local dir out rc=0 launched
   command -v jq >/dev/null 2>&1 || { echo "skip - rex relaunch needs jq"; return 0; }
   dir=$(rex_claude_case rex-resume rx1 claude "$REX_CLAUDE_SESSION" yes "$REX_CLAUDE_LIVE_SESSION")
+  git -C "$dir/home/data" init -q || fail "could not create the private data repository"
   out=$(run_rex_spawn "$dir" rx1 --relaunch --harness claude) || rc=$?
   expect_code 0 "$rc" "a Rex claude relaunch should succeed"$'\n'"$out"$'\n'"$(cat "$dir/rex/fake/log")"
   launched=$(cat "$dir/rex/fake/launched")
   assert_contains "$launched" "claude --resume '$REX_CLAUDE_SESSION' --dangerously-skip-permissions" \
     "a claude worker whose conversation is on disk must reopen it, keeping the rest of the launch line"
   assert_contains "$launched" "--settings" "the resumed launch must keep its full flag set"
+  assert_not_contains "$launched" "--add-dir" "the resumed Claude launch must not ask to trust an extra directory"
   [ "$(meta_field "$dir" rx1 claude_session_id)" = "$REX_CLAUDE_LIVE_SESSION" ] \
     || fail "the record must hold the session the replacement reports, got '$(meta_field "$dir" rx1 claude_session_id)'"
   pass "fm-spawn --relaunch: a Rex claude worker resumes its recorded conversation and records the live session"

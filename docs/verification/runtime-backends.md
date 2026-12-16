@@ -597,6 +597,34 @@ The lab home was deleted and the test entry was removed from the store and verif
 That automated spawn case runs against a fake claude, so it asserts the store entry and the launch command and nothing more; the live arms above are what establish that the entry actually suppresses the dialog.
 The composer-classification record below observes the same gate from the other side, where an untrusted worktree left Claude, Grok, and Muse unverified because the guard reads a first-launch trust dialog as an unreadable composer.
 
+### Ship and scout task channels
+
+Verified 2026-12-15 on Claude Code 2.1.348 with disposable Git repositories, an isolated Claude profile, and no model credentials.
+The fixture trusted only the launch workspace, and the data directory was a nested Git repository separate from the fixture's state and skills.
+From the fixture workspace, the interactive comparisons ran in a macOS PTY:
+
+```sh
+script -q /dev/null claude --permission-mode bypassPermissions --add-dir "$task_data"
+script -q /dev/null claude --permission-mode bypassPermissions --add-dir "$task_inbox"
+script -q /dev/null claude --permission-mode bypassPermissions --add-dir "$skills"
+script -q /dev/null claude --permission-mode bypassPermissions --settings "$channel_settings"
+```
+
+Each `--add-dir` attempt displayed `Adding a new directory:` and `Yes, add it`.
+The session settings arm proceeded directly to `WARNING: Claude Code running in Bypass Permissions mode` without an additional directory dialog.
+No dialog received an answer.
+The settings listed the operational inbox, task inbox, and fallback skills in `permissions.additionalDirectories` and only the task data path in `sandbox.filesystem.allowWrite`.
+With those settings, both outside-directory file-tool blocks enabled, and strict Bash sandboxing on, a loopback model fixture drove `claude -p 'Check task channels' --max-turns 8 --dangerously-skip-permissions --settings "$channel_settings"` through three file reads and a Bash report write.
+
+```text
+launch.msg LAUNCH_OK
+001.msg STEER_OK
+rule.md SKILL_OK
+report.md REPORT_OK
+```
+
+Refresh the launch-argument and task-scope checks with `bash tests/fm-spawn-dispatch-profile.test.sh` and the resume check with `bash tests/fm-control-relaunch.test.sh`.
+
 ## Pi seeded-secondmate project trust
 
 [`fm-spawn.sh --help`](../../bin/fm-spawn.sh) owns the seeded-secondmate project-trust approval contract and compatibility fallback.

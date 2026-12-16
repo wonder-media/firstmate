@@ -576,12 +576,11 @@
 #                  record's claude_session_id (relaunch_claude_resume_args below
 #                  owns it; empty on every fresh spawn and every other harness)
 #     __CLAUDEPERMFLAG__ the claude permission flag selected by config/claude-permission-mode
-#     __CLAUDEADDDIRS__ quoted --add-dir flags granting exactly this task's
-#                  Firstmate channel directories (claude_add_dirs_flag below;
-#                  supplies its own trailing space, empty never used)
+#     __CLAUDEADDDIRS__ secondmate-only --add-dir for the parent steering inbox
 #     __CLAUDESETTINGS__ the single claude --settings value: a quoted inline
-#                  JSON object for a crewmate or scout, or a quoted path to
-#                  state/<task-id>.claude-settings.json for a secondmate
+#                  object with the file-only task channels for a ship or scout
+#                  (claude_worker_channel_settings below), or a quoted path
+#                  to state/<task-id>.claude-settings.json for a secondmate
 #     __PIBIN__    quoted concrete Pi-family executable path resolved from PATH
 #     __PITUIMODE__ optional --tui-mode regular when that executable advertises it
 #     __PIAPPROVE__ optional --approve on a seeded Pi/pi-signed secondmate when
@@ -2996,13 +2995,6 @@ launch_template() {
   # __CLAUDEPERMFLAG__ is the permission flag config/claude-permission-mode
   # selects (header above): --dangerously-skip-permissions by default, or
   # --permission-mode auto when configured.
-  # __CLAUDEADDDIRS__ is the task-channel directory grant
-  # claude_add_dirs_flag below builds: Claude path-checks Read/Glob/Grep (and
-  # an Edit's mandatory prior Read) against cwd plus --add-dir, and since
-  # 2.1.257 the first outside read under --permission-mode auto parks the
-  # pane on a one-time interactive question - while a "Block" answer anywhere
-  # on the machine writes permissions.blockReadsOutsideWorkingDirectories
-  # into user settings and refuses those reads under bypass too.
   # A Claude task worker receives the brief and later steering as file-shaped
   # content, which is otherwise indistinguishable from indirect prompt
   # injection. Establish only those two Firstmate-owned task channels through
@@ -3010,10 +3002,12 @@ launch_template() {
   # project and fetched content. A persistent secondmate receives its own
   # supervisor contract instead, so this task-worker statement does not apply.
   claude)
-    printf '%s' 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_SEND_FEEDBACK=0 claude __CLAUDERESUME____CLAUDEPERMFLAG__ __CLAUDEADDDIRS__--settings __CLAUDESETTINGS__ '
+    printf '%s' 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_SEND_FEEDBACK=0 claude __CLAUDERESUME____CLAUDEPERMFLAG__ '
+    [ "$kind" != secondmate ] || printf '%s' '__CLAUDEADDDIRS__'
+    printf '%s' '--settings __CLAUDESETTINGS__ '
     if [ "$kind" != secondmate ]; then
       printf '%s' '__CLAUDEEXCLUDE__'
-      printf '%s' "--append-system-prompt '$(spawn_claude_task_channel_statement)' "
+      printf '%s' "--append-system-prompt '$(spawn_claude_task_channel_statement) Read the brief through its launch record. Use Bash to write task artifacts at the absolute data path named in the brief, including writing a scout report to its required path.' "
     fi
     # Claude Code strips invisible characters, U+2063 included, from the
     # launch-prompt argument, so the brief rides the operational-input owner's
@@ -4318,28 +4312,27 @@ rovo_config_override_flag() {
   printf -- '--config-override %s ' "$(shell_quote "$config_json")"
 }
 
-# Claude Code path-checks the Read/Glob/Grep file tools (and an Edit's
-# mandatory prior Read) against its working directories: the pane cwd plus
-# every --add-dir. Since 2.1.257 the first outside read in --permission-mode
-# auto parks the pane on a one-time interactive question instead of reading,
-# and any "Block" answer on the machine lands
-# permissions.blockReadsOutsideWorkingDirectories in user settings, which
-# then refuses the same reads under --dangerously-skip-permissions too. A
-# Firstmate worker always reads outside its cwd - a secondmate's steers live
-# in the PARENT home's state/<id>.inbox, and a ship or scout worker's launch
-# record, steers, and brief live in this home's state/operational-inbox,
-# state/<id>.inbox, and data/<id>, plus the code root's .agents/skills so the
-# worker can read the skill file the launch role names as the fallback for a
-# session where the skill name does not resolve - so every Claude launch,
-# fresh spawn and relaunch, in both permission modes, grants exactly those
-# task-channel directories. The skills grant is that directory, not the
-# checkout root, so the grant does not open the whole checkout. Paths resolve
-# the way rovo_config_override_flag resolves them
-# (real paths under the task's home). The state channel dirs are created
-# lazily by their first record, so they are made here: an --add-dir naming a
-# directory that does not exist at launch would leave the channel created
-# later outside the grant. The grant never covers the whole state/ (watcher
-# internals live there) or anything wider.
+# Interactive Claude --add-dir can require trust for the containing Git
+# repository. Session settings give the file tools access to the launch
+# records, task inbox and fallback skills without loading their repository
+# configuration. Keep task data out of Claude's working directories entirely.
+# The launch prompt directs workers to Bash to write task artifacts, and
+# allowWrite keeps the same task directory writable when Bash is sandboxed.
+claude_worker_channel_settings() {
+  local state_real data_real root_real
+  state_real=$(cd "$STATE" && pwd -P) || return 1
+  data_real=$(cd "$DATA" && pwd -P) || return 1
+  root_real=$(cd "$FM_ROOT" && pwd -P) || return 1
+  [ -d "$root_real/.agents/skills" ] || return 1
+  mkdir -p "$state_real/$ID.inbox/handled" || return 1
+  printf '"permissions":{"additionalDirectories":["%s","%s","%s"]},"sandbox":{"filesystem":{"allowWrite":["%s"]}}' \
+    "$(json_escape "$state_real/operational-inbox")" \
+    "$(json_escape "$state_real/$ID.inbox")" \
+    "$(json_escape "$root_real/.agents/skills")" \
+    "$(json_escape "$data_real/$ID")"
+}
+
+# The CLI grants remain for secondmates and AbacusAI.
 claude_add_dirs_flag() {  # <kind> <state-dir> <data-dir> <code-root> <task-id>
   local kind=$1 state_dir=$2 data_dir=$3 code_root=$4 id=$5
   local state_real data_real root_real out='' d
@@ -8044,17 +8037,20 @@ case "$LAUNCH" in
   if [ "$KIND" = secondmate ]; then
     LAUNCH=${LAUNCH//__CLAUDESETTINGS__/$(shell_quote "$STATE_REAL/$ID.claude-settings.json")}
   else
-    claude_settings="'{\"feedbackDrafts\":\"off\"__CLAUDEATTRIBUTION__}'"
-    LAUNCH=${LAUNCH//__CLAUDESETTINGS__/$claude_settings}
+    claude_channels=$(claude_worker_channel_settings) || {
+      echo "error: could not resolve the task-channel paths for $ID's Claude settings" >&2
+      exit 1
+    }
+    claude_attribution=
+    if [ "$KEEP_AI_TRAILERS" != 1 ]; then
+      claude_attribution=',"attribution":{"commit":"","pr":"","sessionUrl":false}'
+    fi
+    claude_settings=$(shell_quote "{\"feedbackDrafts\":\"off\",${claude_channels}${claude_attribution}}")
+    LAUNCH=${LAUNCH//__CLAUDESETTINGS__/"$claude_settings"}
   fi
   ;;
 esac
 LAUNCH=${LAUNCH//__CODEXAPPROVALFLAG__/$CODEX_APPROVAL_FLAG}
-if [ "$KEEP_AI_TRAILERS" = 1 ]; then
-  LAUNCH=${LAUNCH//__CLAUDEATTRIBUTION__/}
-else
-  LAUNCH=${LAUNCH//__CLAUDEATTRIBUTION__/,'"attribution":{"commit":"","pr":"","sessionUrl":false}'}
-fi
 if [ "$HARNESS" = rovo ]; then
   ROVOCONFIGOVERRIDE=$(rovo_config_override_flag "$EFFORT" "$DATA" "$STATE" "$ID") || {
     echo "error: could not resolve this task's home paths for rovo's allowedExternalPaths grant" >&2
@@ -8174,7 +8170,7 @@ case "$LAUNCH" in
   LAUNCH=${LAUNCH//__CLAUDEADDDIRS__/$CLAUDE_ADD_DIRS}
   ;;
 esac
-# abacusai takes the same task-channel grants through its own --add-dir.
+# AbacusAI uses CLI task-channel grants.
 case "$LAUNCH" in
 *__ABACUSADDDIRS__*)
   ABACUS_ADD_DIRS=$(claude_add_dirs_flag "$KIND" "$STATE" "$DATA" "$FM_ROOT" "$ID") || {
