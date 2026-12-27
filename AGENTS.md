@@ -115,7 +115,8 @@ Load `project-management` before adding, creating, removing, or initializing a p
 Cloning or registering a project is add intake and uses the same trigger.
 Project creation never authorizes an unmentioned remote, and project removal never bypasses that preflight or unlanded-work checks; hard rule 1's concrete captain-approved project operation exception remains available when its exact conditions are met.
 
-Load `secondmate-provisioning` before creating, seeding, validating, launching, making dormant, waking, routing to, handing backlog to, recovering, pushing inherited local material into, or retiring a secondmate home, and before editing `data/secondmates.md`.
+Load `secondmate-routing` before routing a routine message to an already-registered secondmate.
+Load `secondmate-provisioning` before creating, seeding, validating, launching, making dormant, waking, handing backlog to, recovering, pushing inherited local material into, or retiring a secondmate home, and before editing `data/secondmates.md`.
 
 A secondmate is idle by default and acts only on work routed by the main firstmate.
 It reconciles its own work under way after restart, then waits silently; an empty queue never authorizes a survey, audit, or self-directed improvement sweep.

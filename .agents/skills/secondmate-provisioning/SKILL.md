@@ -2,7 +2,7 @@
 name: secondmate-provisioning
 description: >-
   Agent-only reference for persistent secondmate setup and retirement.
-  Use when creating, seeding, validating, launching, making dormant, waking, routing to, recovering, handing backlog to, pushing inherited local material into, or retiring a secondmate home, reconciling a secondmate auto-relaunched check wake, or when editing data/secondmates.md.
+  Use when creating, seeding, validating, launching, making dormant, waking, recovering, handing backlog to, pushing inherited local material into, or retiring a secondmate home, reconciling a secondmate auto-relaunched check wake, or when editing data/secondmates.md.
   Covers local leases, whole-home remote routes, transactional seeding, record intake for an existing or inherited domain, project clone restrictions, secondmate harness pins, inherited local-material push, dormant lifecycle, idle charter, handoff helper, and teardown safety.
 user-invocable: false
 metadata:
@@ -11,7 +11,7 @@ metadata:
 
 # secondmate-provisioning
 
-Use this reference before creating, seeding, validating, launching, making dormant, waking, routing to, handing backlog to, recovering, pushing inherited local material into, or retiring a persistent secondmate, and before editing `data/secondmates.md`.
+Use this reference before creating, seeding, validating, launching, making dormant, waking, handing backlog to, recovering, pushing inherited local material into, or retiring a persistent secondmate, and before editing `data/secondmates.md`.
 
 Keep the always-inline routing rules in `AGENTS.md` authoritative: route by natural-language `scope:`, local-only projects stay with the main firstmate, and secondmates are idle by default.
 
