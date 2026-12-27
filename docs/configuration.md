@@ -2208,8 +2208,8 @@ A home keeps either the list or `config/claude-account`, never both; with both p
 
 While the list is present, every Claude ship or scout spawn must name one declared entry with `--account <entry>`.
 Firstmate chooses that entry at dispatch intake, and [`bin/fm-claude-account-quota.sh`](../bin/fm-claude-account-quota.sh) measures each entry by running `quota-axi --provider claude --profile-only` under that entry's own config directory (`~/.claude` for `ordinary`).
-With the [typed resolver](#typed-dispatch-resolution-env-fm_dispatch_provider-fm_dispatch_model) on, that choice is part of its result: each Claude profile expands into one candidate per declared entry, and a `clear` profile line carries the winning `--account`.
-Otherwise firstmate chooses under the [`quota-array-dispatch`](../.agents/skills/quota-array-dispatch/SKILL.md) procedure.
+The [typed resolver](#typed-dispatch-resolution-env-fm_dispatch_provider-fm_dispatch_model) selects the account when enabled with shared quota.
+Otherwise firstmate follows the [`quota-array-dispatch`](../.agents/skills/quota-array-dispatch/SKILL.md) procedure.
 Neither path picks an entry by default, by file order, or from the ambient account, and firstmate never discovers, adds, or copies a login.
 
 The named entry passes the same refusals as a pin before anything launches: its directory must exist, a raw Claude command must not override it, and `claude auth status` must say it is signed in, with the stripped environment and credential unsetting described above.
@@ -2242,7 +2242,7 @@ A Codex home holds that account's whole Codex configuration, not only its login,
 The list follows the [Claude account list](#several-claude-accounts-configclaude-accounts) contract with these Codex specifics:
 
 - File format, opt-in behavior, the required `--account <entry>` on every Codex ship or scout spawn, the refusals, the `account=` record, and relaunch reuse are the same; without the list every Codex launch is unchanged and `--account` refuses.
-- [`bin/fm-codex-account-quota.sh`](../bin/fm-codex-account-quota.sh) measures each entry by running `quota-axi --provider codex --profile-only` under that entry's `CODEX_HOME`, and the [typed resolver](#typed-dispatch-resolution-env-fm_dispatch_provider-fm_dispatch_model) or, without it, the [`quota-array-dispatch`](../.agents/skills/quota-array-dispatch/SKILL.md) procedure chooses the entry at intake.
+- [`bin/fm-codex-account-quota.sh`](../bin/fm-codex-account-quota.sh) measures each entry by running `quota-axi --provider codex --profile-only` under that entry's `CODEX_HOME`.
 - The sign-in check is `codex login status`, run with the same stripped environment, and a signed-out entry refuses.
 - The launch sets `CODEX_HOME` to the chosen entry, or unsets it for `ordinary`, and unsets `CODEX_API_KEY` and `CODEX_ACCESS_TOKEN`, which Codex would otherwise spend instead of the stored login; `OPENAI_API_KEY` is not a Codex login and stays.
 - Model freshness and percentage auto-compaction read the selected account's model cache before launch, including on relaunch; `ordinary` uses `~/.codex` even when the supervisor has another `CODEX_HOME`.
@@ -4098,11 +4098,12 @@ The flag is a home-local preference and is not inherited by secondmate homes.
 ## Control park stale alarm bound (config/control-park-stale-bound)
 
 The optional local, gitignored `config/control-park-stale-bound` presence flag opts this home into a bound on the stuck-worker alarm for a worker stopped on purpose with `bin/fm-control.sh exit`.
-`exit` always leaves a park record at `state/<id>.control-parked`; the flag only decides whether `bin/fm-watch.sh` honors it.
-It is off by default: with the file absent, the stopped worker's shell prompt produces a new pane hash on each redraw and re-alarms, exactly as before.
-With it present, while the park record stands and the endpoint reads `dead` or `missing`, the watcher absorbs that endpoint's stale sightings and its dead-agent report, including while an away posture is active, and logs each one to the triage log as parked.
+`exit` attempts to write `state/<id>.control-parked` regardless of the flag and warns if the write fails.
+Without the flag or a readable record, the watcher applies its usual alarm rules, so a redrawing shell prompt can trigger repeated alarms.
+With the flag and a readable record, when the endpoint reads `dead` or `missing`, the watcher absorbs that endpoint's stale sightings and its dead-agent report, including while an away posture is active, and logs each one to the triage log as parked.
 Once `FM_PAUSE_RESURFACE_SECS` has passed since the park, it surfaces once per that cadence with park wording, even when the pane never redraws, so a forgotten park still comes back.
-A live agent at the endpoint ignores the record, any relaunch drops it, and teardown removes it ([`agent-control.md`](agent-control.md)).
+The watcher ignores the record for a live agent.
+Relaunch clears the record before starting the replacement, including a direct `bin/fm-spawn.sh <id> --relaunch`, and teardown removes it too.
 The flag is a home-local preference and is not inherited by secondmate homes.
 
 ## Heartbeat progress sweep (config/progress-sweep)
