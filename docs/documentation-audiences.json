@@ -298,6 +298,10 @@
       "audience": "agent-runtime"
     },
     {
+      "path": ".agents/skills/secondmate-routing/SKILL.md",
+      "audience": "agent-runtime"
+    },
+    {
       "path": ".agents/skills/stow/SKILL.md",
       "audience": "agent-runtime"
     },
