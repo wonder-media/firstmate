@@ -153,9 +153,6 @@ case "${1:-}" in
       printf '╭────╮\n│    │\n╰────╯\n'
     fi
     exit 0 ;;
-  list-panes)
-    awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}' "$D/windows"
-    exit ;;
   list-windows)
     # The three shapes real tmux answers a per-session inventory with. The
     # first two are DEFINITIVE and classify `missing`; the third is not and

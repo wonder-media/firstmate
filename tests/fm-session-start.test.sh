@@ -317,7 +317,6 @@ case "\${1:-}" in
     [ "\$target" = "$live" ] && { printf '%%1\n'; exit 0; }
     exit 1
     ;;
-  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     printf '%s\n' "$live_window"
     exit 0
@@ -385,7 +384,6 @@ case "${1:-}" in
       unreadable) exit 1 ;;
     esac
     ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     if [ "$mode" = unreadable ] && [ ! -e "$spawned" ] && [ ! -e "$killed" ]; then
       exit 1

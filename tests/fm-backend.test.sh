@@ -1338,7 +1338,6 @@ case "${1:-}" in
       printf '╭────╮\n│    │\n╰────╯\n'
     fi
     exit 0 ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf 'win\n'; exit 0 ;;
 esac
 exit 0
@@ -1379,7 +1378,7 @@ test_send_tmux_contract() {
   run_send_case "$ROOT" "$fb" "$log" "$home" -- "sess:win" --key Escape
   rc=$?
   expect_code 0 "$rc" "fm-send --key should succeed against a live fake pane"
-  assert_contains "$(cat "$log")" $'\x1f''list-panes'$'\x1f''-s'$'\x1f''-t'$'\x1f''=sess:' \
+  assert_contains "$(cat "$log")" $'\x1f''list-windows'$'\x1f''-t'$'\x1f''=sess'$'\x1f''-F'$'\x1f''#{window_name}' \
     "fm-send --key did not verify the explicit tmux target before sending"
   assert_contains "$(cat "$log")" $'\x1f''Escape' "fm-send --key did not send the named key"
   assert_not_contains "$(cat "$log")" $'\x1f''-l'$'\x1f' "fm-send --key must not type literal text"
@@ -1389,7 +1388,7 @@ test_send_tmux_contract() {
   run_send_case "$ROOT" "$fb" "$log" "$home" -- "sess:win" hello captain
   rc=$?
   expect_code 0 "$rc" "fm-send plain text should confirm against the empty fake composer"
-  assert_contains "$(cat "$log")" $'\x1f''send-keys'$'\x1f''-t'$'\x1f''%1'$'\x1f''-l'$'\x1f''hello captain' \
+  assert_contains "$(cat "$log")" $'\x1f''send-keys'$'\x1f''-t'$'\x1f''sess:win'$'\x1f''-l'$'\x1f''hello captain' \
     "fm-send did not send the literal text with send-keys -l"
   [ "$(grep -c $'\x1f''-l'$'\x1f' "$log")" -eq 1 ] \
     || fail "fm-send must type the text exactly once (Enter-only retries, never a retype)"
@@ -1401,7 +1400,7 @@ test_send_tmux_contract() {
   run_send_case "$ROOT" "$fb" "$log" "$home" -- "sess:win" /some-skill
   rc=$?
   expect_code 0 "$rc" "fm-send /skill should confirm against the empty fake composer"
-  assert_contains "$(cat "$log")" $'\x1f''send-keys'$'\x1f''-t'$'\x1f''%1'$'\x1f''-l'$'\x1f''/some-skill' \
+  assert_contains "$(cat "$log")" $'\x1f''send-keys'$'\x1f''-t'$'\x1f''sess:win'$'\x1f''-l'$'\x1f''/some-skill' \
     "fm-send /skill did not type the literal slash command"
   [ "$(grep -c $'\x1f''-l'$'\x1f' "$log")" -eq 1 ] \
     || fail "fm-send /skill must type the text exactly once"
@@ -1480,7 +1479,6 @@ case "\${1:-}" in
     printf '%s\\n' "\$_name" > "$window_file"
     printf '@1\\n'
     exit 0 ;;
-  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     [ -s "$window_file" ] || exit 0
     case "\$*" in
@@ -1563,7 +1561,6 @@ case "\${1:-}" in
     : > "$counter.window-created"
     printf '@1\\n'
     exit 0 ;;
-  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     [ -e "$counter.window-created" ] || exit 0
     case "\$*" in

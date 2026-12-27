@@ -76,7 +76,6 @@ case "${1:-}" in
     for a in "$@"; do case "$a" in *cursor_y*) printf '1\n'; exit 0 ;; esac; done
     printf 'fakepane\n'; exit 0 ;;
   capture-pane) printf '╭────╮\n│    │\n╰────╯\n'; exit 0 ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     printf '%s\n' fm-t1 fm-t2 fm-t3 fm-t4 fm-t5 fm-t6 fm-t7 fm-t8 fm-t9 fm-mate elsewhere
     exit 0 ;;

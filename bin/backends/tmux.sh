@@ -53,9 +53,8 @@ fm_backend_tmux_visible_capture() {  # <target>
 # fm_backend_tmux_send_key: one named key. Tmux can prefix-match a gone target
 # to a live neighbor, so require exact membership before sending the key.
 fm_backend_tmux_send_key() {  # <target> <key>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || return 1
-  tmux send-keys -t "$pane" "$2"
+  fm_backend_tmux_target_exists "$1" || return 1
+  tmux send-keys -t "$1" "$2"
 }
 
 # fm_backend_tmux_send_text_submit: type <text> into <target> once, then
@@ -63,9 +62,8 @@ fm_backend_tmux_send_key() {  # <target> <key>
 # clears. Require exact membership before typing, as for send_key, then use
 # fm_tmux_submit_core (bin/fm-tmux-lib.sh) for verification and echoed verdicts.
 fm_backend_tmux_send_text_submit() {  # <target> <text> <retries> <enter-sleep> <settle>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || { printf 'send-failed'; return 0; }
-  fm_tmux_submit_core "$pane" "${@:2}"
+  fm_backend_tmux_target_exists "$1" || { printf 'send-failed'; return 0; }
+  fm_tmux_submit_core "$@"
 }
 
 # fm_backend_tmux_own_session: print the name of the tmux session this process
@@ -141,9 +139,7 @@ fm_backend_tmux_current_path() {  # <target>
 # (`treehouse get`, the GOTMPDIR export) that already ran this exact sequence
 # inline in fm-spawn.sh. Mirrors `tmux send-keys -t "$T" "<text>" Enter`.
 fm_backend_tmux_send_text_line() {  # <target> <text>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || return 1
-  tmux send-keys -t "$pane" "$2" Enter
+  tmux send-keys -t "$1" "$2" Enter
 }
 
 # fm_backend_tmux_send_literal: send TEXT as literal bytes with no
@@ -151,9 +147,7 @@ fm_backend_tmux_send_text_line() {  # <target> <text>
 # send pauses between the literal send and Enter for the harness to settle).
 # Mirrors `tmux send-keys -t "$T" -l "<text>"`.
 fm_backend_tmux_send_literal() {  # <target> <text>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || return 1
-  tmux send-keys -t "$pane" -l "$2"
+  tmux send-keys -t "$1" -l "$2"
 }
 
 # fm_backend_tmux_window_inventory: <session-target>'s window names, one per
@@ -184,57 +178,82 @@ fm_backend_tmux_window_inventory() {  # <session-target>
   return 1
 }
 
-fm_backend_tmux_target_panes() {
-  local target=${1:-} session selector rows pane index active window number current name indexed= matched=
-  case "$target" in
-    %*|@*) set -- -a ;;
-    *:*:*) return 1 ;;
-    *)
-      session=${target%%:*}
-      session=${session#=}
-      [ -n "$session" ] || return 1
-      set -- -s -t "=$session:"
-      ;;
-  esac
-  selector=${target#*:}
-  selector=${selector#=}
-  [ -n "$selector" ] || return 1
-  rows=$(tmux list-panes "$@" -F '#{pane_id}|#{pane_index}|#{pane_active}|#{window_id}|#{window_index}|#{window_active}|#{window_name}' 2>/dev/null) || return 1
-  while IFS='|' read -r pane index active window number current name; do
-    case "$target" in
-      %*) [ "$target" = "$pane" ] || continue ;;
-      @*) [ "$target" = "$window" ] && [ "$active" = 1 ] || continue ;;
-      *:*)
-        case "$selector" in
-          @*) [ "$selector" = "$window" ] || continue ;;
-          *[!0-9]*)
-            if [ "$selector" = "$number.$index" ]; then indexed=$pane; fi
-            [ "$selector" = "$name" ] || continue ;;
-          *) [ "$selector" = "$number" ] || continue ;;
-        esac
-        [ "$active" = 1 ] || continue ;;
-      *) [ "$current" = 1 ] && [ "$active" = 1 ] || continue ;;
+# Resolve one exact window selector in one exact session to its stable id.
+# The shared dispatcher header owns the accepted target grammar.
+fm_backend_tmux_window_id() {  # <session-name> <window-name|index|@id>
+  local session=$1 selector=$2 rows window_id window_index window_name
+  rows=$(LC_ALL=C tmux list-windows -t "=$session" \
+    -F '#{window_id}|#{window_index}|#{window_name}' 2>/dev/null) || return 1
+  while IFS='|' read -r window_id window_index window_name; do
+    case "$selector" in
+      @*) [ "$window_id" = "$selector" ] || continue ;;
+      *[!0-9]*) [ "$window_name" = "$selector" ] || continue ;;
+      *) [ "$window_index" = "$selector" ] || continue ;;
     esac
-    [ "$matched" = "$pane" ] && continue
-    matched=$pane
-    printf '%s\n' "$pane"
+    printf '%s\n' "$window_id"
+    return 0
   done <<EOF
 $rows
 EOF
-  [ -z "$matched" ] || return 0
-  [ -n "$indexed" ] || return 1
-  printf '%s\n' "$indexed"
+  return 1
 }
 
-fm_backend_tmux_target_exists() {
-  fm_backend_tmux_target_panes "$1" >/dev/null
-}
+# Adapter-owned tmux endpoint membership. Every comparison is literal and
+# session-scoped where the target names a session, so tmux never gets a chance
+# to satisfy the predicate through its prefix, pattern, or active-window
+# fallbacks.
+fm_backend_tmux_target_exists() {  # <target>
+  local target=${1:-} session selector windows base pane_index window_id
+  [ -n "$target" ] || return 1
+  case "$target" in
+    %*)
+      tmux list-panes -a -F '#{pane_id}' 2>/dev/null | grep -Fqx -- "$target"
+      ;;
+    @*)
+      tmux list-windows -a -F '#{window_id}' 2>/dev/null | grep -Fqx -- "$target"
+      ;;
+    *:*:*)
+      return 1
+      ;;
+    *:*)
+      session=${target%%:*}
+      selector=${target#*:}
+      case "$session" in =*) session=${session#=} ;; esac
+      case "$selector" in =*) selector=${selector#=} ;; esac
+      [ -n "$session" ] && [ -n "$selector" ] || return 1
 
-fm_backend_tmux_send_pane() {
-  local pane
-  pane=$(fm_backend_tmux_target_panes "$1") || return 1
-  case "$pane" in ''|*$'\n'*) return 1 ;; esac
-  printf '%s\n' "$pane"
+      case "$selector" in
+        @*) fm_backend_tmux_window_id "$session" "$selector" >/dev/null ; return ;;
+        *[!0-9]*) ;;
+        *) fm_backend_tmux_window_id "$session" "$selector" >/dev/null ; return ;;
+      esac
+
+      windows=$(fm_backend_tmux_window_inventory "=$session") || return 1
+      if printf '%s\n' "$windows" | grep -Fqx -- "$selector"; then
+        return 0
+      fi
+
+      case "$selector" in
+        *.*)
+          base=${selector%.*}
+          pane_index=${selector##*.}
+          [ -n "$base" ] && [ -n "$pane_index" ] || return 1
+          case "$base" in *[!0-9]*) return 1 ;; esac
+          case "$pane_index" in *[!0-9]*) return 1 ;; esac
+          window_id=$(fm_backend_tmux_window_id "$session" "$base") || return 1
+          tmux list-panes -t "$window_id" -F '#{pane_index}' 2>/dev/null \
+            | grep -Fqx -- "$pane_index"
+          ;;
+        *) return 1 ;;
+      esac
+      ;;
+    *)
+      session=$target
+      case "$session" in =*) session=${session#=} ;; esac
+      [ -n "$session" ] || return 1
+      tmux has-session -t "=$session" 2>/dev/null
+      ;;
+  esac
 }
 
 # fm_backend_tmux_kill: remove one explicitly named task window.

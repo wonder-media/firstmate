@@ -2172,7 +2172,6 @@ make_child_stubs() {  # <dir> -> fakebin with a tmux that lists the mate's windo
   cat > "$fb/tmux" <<'SH'
 #!/usr/bin/env bash
 case "${1:-}" in
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) sed -n 's/^window=[^:]*://p' "${FM_STATE_OVERRIDE:-${FM_HOME:?}/state}"/*.meta 2>/dev/null ;;
   display-message) printf '%%1\n' ;;
   capture-pane) printf 'all quiet\n> \n' ;;

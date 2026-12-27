@@ -313,48 +313,6 @@ verdict=$(fm_backend_tmux_send_text_submit "$SESSION:fm-api" /clear 1 0.1 0)
   || fail "text submit did not send /clear exactly once to fm-api"
 pass "real tmux: an exact live window text submit types and submits once"
 
-verdict=$(
-  tmux() {
-    if [ "$1" = send-keys ] && [ "$4" = -l ]; then
-      command tmux kill-window -t "$SESSION:fm-api" || return 1
-    fi
-    command tmux "$@"
-  }
-  fm_backend_tmux_send_text_submit "$SESSION:fm-api" /clear 1 0.1 0
-)
-[ "$verdict" = send-failed ] && [ ! -s "$SHIM_DIR/prefix-text" ] \
-  || fail "a disappearing window redirected submission to its prefix neighbor"
-
-text_receiver fm-api "$SHIM_DIR/retry"
-(
-  tmux() {
-    if [ "$1" = send-keys ] && [ "$4" = Enter ] && [ ! -e "$SHIM_DIR/removed" ]; then
-      command tmux kill-window -t "$SESSION:fm-api" || return 1
-      touch "$SHIM_DIR/removed"
-    fi
-    command tmux "$@"
-  }
-  fm_tmux_composer_state() { printf pending; }
-  fm_backend_tmux_send_text_submit "$SESSION:fm-api" draft 2 0.1 0 >/dev/null
-)
-[ -e "$SHIM_DIR/removed" ] && [ ! -s "$SHIM_DIR/prefix-text" ] \
-  || fail "Enter retries reached the prefix neighbor after typing"
-
-text_receiver duplicate "$SHIM_DIR/first"
-text_receiver other-name "$SHIM_DIR/second"
-tmux rename-window -t "$SESSION:other-name" duplicate || fail "could not duplicate window name"
-for ambiguous in "$SESSION:duplicate" "=$SESSION:=duplicate"; do
-  if fm_backend_tmux_send_key "$ambiguous" Enter ||
-     fm_backend_tmux_send_literal "$ambiguous" draft ||
-     fm_backend_tmux_send_text_line "$ambiguous" line; then
-    fail "accepted ambiguous target $ambiguous"
-  fi
-  verdict=$(fm_backend_tmux_send_text_submit "$ambiguous" message 1 0.1 0)
-  [ "$verdict" = send-failed ] || fail "submitted to ambiguous target $ambiguous"
-done
-[ ! -s "$SHIM_DIR/first" ] && [ ! -s "$SHIM_DIR/second" ] || fail "duplicate window received input"
-pass "real tmux: duplicate window names refuse every send"
-
 # --- kill and recovery-grade missing-window classification ------------------
 
 fm_backend_tmux_kill "$TARGET"

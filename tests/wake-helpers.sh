@@ -193,7 +193,6 @@ case "${1:-}" in
     done
     [ "$_print" = 1 ] && printf 'fakepane\n'
     exit 0 ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     _window=${FM_FAKE_TMUX_WINDOW:-firstmate:supervisor}
     case "$*" in
@@ -292,7 +291,6 @@ case "${1:-}" in
     [ "$print" = 1 ] && printf 'fakepane\n'
     exit 0 ;;
   capture-pane) cat "$COMPOSER" 2>/dev/null; exit 0 ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     case "$*" in
       *'#{window_id}'*'#{window_index}'*'#{window_name}'*)

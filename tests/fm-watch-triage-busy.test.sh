@@ -758,7 +758,6 @@ test_afk_busy_declared_pause_ticking_pane_hands_off_once() {
 #!/usr/bin/env bash
 set -u
 case "${1:-}" in
-  list-panes) "$0" list-windows -F '#{window_name}' | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     [ -n "${FM_FAKE_TMUX_WINDOW:-}" ] && printf '%s\n' "${FM_FAKE_TMUX_WINDOW#*:}"
     exit 0 ;;

@@ -833,7 +833,6 @@ test_secondmate_active_turn_defers_stall_until_the_turn_ends() {
   cat > "$fakebin/tmux" <<'SH'
 #!/usr/bin/env bash
 case "${1:-}" in
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf '%s\n' 'firstmate:fm-mate' ;;
   capture-pane) printf 'working\n' ;;
   display-message) printf '0\n' ;;
@@ -896,7 +895,6 @@ test_secondmate_long_lived_mate_mid_turn_is_not_a_stall() {
   cat > "$fakebin/tmux" <<'SH'
 #!/usr/bin/env bash
 case "${1:-}" in
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf '%s\n' 'firstmate:fm-mate' ;;
   capture-pane) printf 'working\n' ;;
   display-message) printf '0\n' ;;
@@ -942,7 +940,6 @@ install_secondmate_alive_tmux() {  # <fakebin>
 #!/usr/bin/env bash
 set -u
 case "${1:-}" in
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf '%s\n' 'fm-mate' ;;
   capture-pane) exit 0 ;;
   display-message)
@@ -1274,7 +1271,6 @@ test_secondmate_stall_marker_rejects_symlink() {
   cat > "$fakebin/tmux" <<'SH'
 #!/usr/bin/env bash
 case "${1:-}" in
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf '%s\n' 'firstmate:fm-mate' ;;
   capture-pane) : ;;
   display-message) printf '0\n' ;;
@@ -3538,7 +3534,6 @@ case "${1:-}" in
       esac
     done
     exit 0 ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     if { [ "${FM_FAKE_WINDOW_GONE:-0}" = 1 ] || [ -f "$probe.killed" ]; } \
       && [ ! -f "$probe.spawned" ]; then

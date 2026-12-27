@@ -202,9 +202,6 @@ case "${1:-}" in
     fi
     if [ -f "$D/devin" ]; then devin_screen "$(cat "$D/devin")"; elif [ -f "$D/pane" ]; then cat "$D/pane"; else printf '╭────╮\n│    │\n╰────╯\n'; fi
     exit 0 ;;
-  list-panes)
-    awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}' "$D/windows"
-    exit ;;
   list-windows)
     if [ -f "$D/windows" ]; then cat "$D/windows"; fi
     exit 0 ;;

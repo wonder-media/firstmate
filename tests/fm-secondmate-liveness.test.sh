@@ -55,7 +55,6 @@ case "\${1:-}" in
   display-message)
     for a in "\$@"; do case "\$a" in *pane_current_command*) printf '%s\n' '$comm'; exit 0 ;; esac; done
     exit 0 ;;
-  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows) printf '%s\n' win; exit 0 ;;
 esac
 exit 0
@@ -78,7 +77,6 @@ case "\${1:-}" in
     [ '$inventory' = unreadable ] && { printf '%s\n' node; exit 0; }
     exit 1
     ;;
-  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     case '$inventory' in
       missing) printf '%s\n' main ; exit 0 ;;
@@ -305,7 +303,6 @@ case "${1:-}" in
     done
     exit 0
     ;;
-  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     case "$mode" in
       missing)
