@@ -88,7 +88,7 @@ With `config/rex-claude-resume` set to `on`, a Claude worker relaunched on Rex r
 
 ## Transactional relaunch
 
-`relaunch` is the only verb that changes a task's metadata, so it runs as a transaction with a journal at `state/<id>.control-relaunch`, the prior record preserved beside it, and a ship or scout's prior instructions preserved when a progress note is appended.
+`relaunch` updates task metadata in a transaction with a journal at `state/<id>.control-relaunch`, the prior record preserved beside it, and a ship or scout's prior instructions preserved when a progress note is appended.
 
 1. **Resolve the profile.**
    An explicit `--harness`, `--model`, or `--effort` selects the initial replacement profile, subject to the [model freshness policy](configuration.md#crew-dispatch-profiles-configcrew-dispatchjson).
