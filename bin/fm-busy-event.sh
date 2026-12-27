@@ -407,4 +407,10 @@ elif [ "$SOURCE:$EVENT:$NEW_STATE" = abacusai-screen:interrupt:idle ] && [ -n "$
   fm_abacusai_herdr_report idle
 fi
 lock_release
+if [ "$NEW_STATE" != busy ] || [ "$TURN_ENDED" != 0 ]; then
+  _busy_cfg=${FM_CONFIG_OVERRIDE:-${FM_HOME:-${FM_ROOT_OVERRIDE:-${SCRIPT_DIR%/*}}}/config}
+  # shellcheck source=bin/fm-watch-doorbell.sh
+  . "$SCRIPT_DIR/fm-watch-doorbell.sh"
+  fm_watcher_ring_doorbell "$STATE" "$_busy_cfg" >/dev/null 2>&1 || true
+fi
 exit 0
