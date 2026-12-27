@@ -75,6 +75,7 @@ case "\${1:-}" in
       printf '> \n? for shortcuts\n'
     fi
     exit 0 ;;
+  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows) printf 'win\n'; exit 0 ;;
 esac
 exit 0

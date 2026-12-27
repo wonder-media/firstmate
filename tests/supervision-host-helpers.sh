@@ -635,6 +635,7 @@ assert_returned_driver_is_caught() {  # <attended|away>
   cat > "$home/fakebin/tmux" <<'SH'
 #!/usr/bin/env bash
 case "${1:-}" in
+  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf 'fm-demo\n'; exit 0 ;;
   capture-pane) printf 'Pi idle prompt; measurement driver returned\n'; exit 0 ;;
   display-message) printf 'node\n'; exit 0 ;;

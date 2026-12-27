@@ -127,6 +127,7 @@ case "\${1:-}" in
     fi
     exit 0
     ;;
+  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     if [ -e "\$FM_LIVE_LAUNCH.started" ]; then exec '$REAL_TMUX' -S '$SOCKET' "\$@"; fi
     ;;

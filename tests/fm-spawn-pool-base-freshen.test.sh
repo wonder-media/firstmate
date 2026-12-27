@@ -797,6 +797,7 @@ case "$cmd" in
       *) printf 'firstmate\n' ;;
     esac
     ;;
+  list-panes) "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows)
     for f in "$world"/*.id; do [ -e "$f" ] || continue; f=${f##*/}; printf '%s\n' "${f%.id}"; done
     ;;

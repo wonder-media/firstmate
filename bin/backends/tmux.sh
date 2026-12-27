@@ -50,11 +50,52 @@ fm_backend_tmux_visible_capture() {  # <target>
   tmux capture-pane -p -t "$1" -S -0
 }
 
+fm_backend_tmux_send_pane() {
+  local target=$1 session selector rows pane index active window number current name indexed=
+  case "$target" in
+    %*|@*) set -- -a ;;
+    *:*:*) return 1 ;;
+    *)
+      session=${target%%:*}
+      session=${session#=}
+      [ -n "$session" ] || return 1
+      set -- -s -t "=$session"
+      ;;
+  esac
+  selector=${target#*:}
+  selector=${selector#=}
+  [ -n "$selector" ] || return 1
+  rows=$(tmux list-panes "$@" -F '#{pane_id}|#{pane_index}|#{pane_active}|#{window_id}|#{window_index}|#{window_active}|#{window_name}' 2>/dev/null) || return 1
+  while IFS='|' read -r pane index active window number current name; do
+    case "$target" in
+      %*) [ "$target" = "$pane" ] || continue ;;
+      @*) [ "$target" = "$window" ] && [ "$active" = 1 ] || continue ;;
+      *:*)
+        case "$selector" in
+          @*) [ "$selector" = "$window" ] || continue ;;
+          *[!0-9]*)
+            if [ "$selector" = "$number.$index" ]; then indexed=$pane; fi
+            [ "$selector" = "$name" ] || continue ;;
+          *) [ "$selector" = "$number" ] || continue ;;
+        esac
+        [ "$active" = 1 ] || continue ;;
+      *) [ "$current" = 1 ] && [ "$active" = 1 ] || continue ;;
+    esac
+    printf '%s\n' "$pane"
+    return 0
+  done <<EOF
+$rows
+EOF
+  [ -n "$indexed" ] || return 1
+  printf '%s\n' "$indexed"
+}
+
 # fm_backend_tmux_send_key: one named key. Tmux can prefix-match a gone target
 # to a live neighbor, so require exact membership before sending the key.
 fm_backend_tmux_send_key() {  # <target> <key>
-  fm_backend_tmux_target_exists "$1" || return 1
-  tmux send-keys -t "$1" "$2"
+  local pane
+  pane=$(fm_backend_tmux_send_pane "$1") || return 1
+  tmux send-keys -t "$pane" "$2"
 }
 
 # fm_backend_tmux_send_text_submit: type <text> into <target> once, then
@@ -62,8 +103,9 @@ fm_backend_tmux_send_key() {  # <target> <key>
 # clears. Require exact membership before typing, as for send_key, then use
 # fm_tmux_submit_core (bin/fm-tmux-lib.sh) for verification and echoed verdicts.
 fm_backend_tmux_send_text_submit() {  # <target> <text> <retries> <enter-sleep> <settle>
-  fm_backend_tmux_target_exists "$1" || { printf 'send-failed'; return 0; }
-  fm_tmux_submit_core "$@"
+  local pane
+  pane=$(fm_backend_tmux_send_pane "$1") || { printf 'send-failed'; return 0; }
+  fm_tmux_submit_core "$pane" "${@:2}"
 }
 
 # fm_backend_tmux_own_session: print the name of the tmux session this process
@@ -139,7 +181,9 @@ fm_backend_tmux_current_path() {  # <target>
 # (`treehouse get`, the GOTMPDIR export) that already ran this exact sequence
 # inline in fm-spawn.sh. Mirrors `tmux send-keys -t "$T" "<text>" Enter`.
 fm_backend_tmux_send_text_line() {  # <target> <text>
-  tmux send-keys -t "$1" "$2" Enter
+  local pane
+  pane=$(fm_backend_tmux_send_pane "$1") || return 1
+  tmux send-keys -t "$pane" "$2" Enter
 }
 
 # fm_backend_tmux_send_literal: send TEXT as literal bytes with no
@@ -147,7 +191,9 @@ fm_backend_tmux_send_text_line() {  # <target> <text>
 # send pauses between the literal send and Enter for the harness to settle).
 # Mirrors `tmux send-keys -t "$T" -l "<text>"`.
 fm_backend_tmux_send_literal() {  # <target> <text>
-  tmux send-keys -t "$1" -l "$2"
+  local pane
+  pane=$(fm_backend_tmux_send_pane "$1") || return 1
+  tmux send-keys -t "$pane" -l "$2"
 }
 
 # fm_backend_tmux_window_inventory: <session-target>'s window names, one per

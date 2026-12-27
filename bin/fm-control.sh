@@ -373,7 +373,7 @@ if [ "$VERB" != relaunch ]; then
     || die "--harness, --model, --keep-model, --effort, --account, and --note apply to 'relaunch' only"
 fi
 [ "$ACCOUNT_SET" = 0 ] || [ -n "$NEW_ACCOUNT" ] || die "--account requires a non-empty value"
-[ "$DISCARD_COMPOSER" = 0 ] || [ "$VERB" != interrupt ] \
+[ "$DISCARD_COMPOSER" = 0 ] || [ "$VERB" = exit ] || [ "$VERB" = relaunch ] \
   || die "--discard-composer applies to 'exit' and 'relaunch' only"
 [ "$HARNESS_SET" = 0 ] || [ -n "$NEW_HARNESS" ] || die "--harness requires a non-empty value"
 [ "$MODEL_SET" = 0 ] || [ -n "$NEW_MODEL" ] || die "--model requires a non-empty value"

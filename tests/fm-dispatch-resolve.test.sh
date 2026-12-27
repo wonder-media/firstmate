@@ -2204,8 +2204,7 @@ pass "each declared account is measured once through the per-account read"
 # the ambient fable row (15%) is below the 20% floor, the second account's is not.
 run_accounts true
 cp "$BASE_RULES" "$RULES"
-write_response "$RESPONSE" rule_1 0.9
-sed -i 's/"rule_1": 0.01/"rule_1": 0.96/; s/"rule_4": 0.96/"rule_4": 0.01/' "$RESPONSE"
+write_floor_response "$RESPONSE" rule_1 0.9 0.96 0.01 0.01 0.01 0.01
 acct_quota "$ACCT_HOME/.claude" claude 40 0.2 through_reset 15
 acct_quota "$SECOND_CLAUDE" claude 90 1.0 through_reset 60
 QUOTA_AXI_FIXTURE="$QUOTA" HOME="$ACCT_HOME" TYPESAFE_API_KEY=$KEY run code out err "$BRIEF" --project pager

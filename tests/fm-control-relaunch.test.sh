@@ -153,6 +153,9 @@ case "${1:-}" in
       printf '╭────╮\n│    │\n╰────╯\n'
     fi
     exit 0 ;;
+  list-panes)
+    awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}' "$D/windows"
+    exit ;;
   list-windows)
     # The three shapes real tmux answers a per-session inventory with. The
     # first two are DEFINITIVE and classify `missing`; the third is not and
@@ -505,6 +508,14 @@ test_discard_composer_clears_pending_text_before_exit() {
   dir=$(new_case discard-exit rl53)
   add_ship_task "$dir" rl53 claude
   printf 'i' > "$dir/fake/composer"
+
+  local verb
+  for verb in interrupt dormant wake; do
+    out=$(run_control "$dir" rl53 "$verb" --discard-composer); rc=$?
+    expect_code 1 "$rc" "$verb must reject --discard-composer"
+    assert_contains "$out" "--discard-composer applies to" "$verb should reject the option before dispatch"
+    [ "$(cat "$dir/fake/composer")" = i ] || fail "$verb changed the pending draft"
+  done
 
   out=$(run_control "$dir" rl53 exit --discard-composer); rc=$?
   expect_code 0 "$rc" "exit --discard-composer should stop the agent"$'\n'"$out"

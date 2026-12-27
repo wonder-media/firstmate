@@ -313,6 +313,18 @@ verdict=$(fm_backend_tmux_send_text_submit "$SESSION:fm-api" /clear 1 0.1 0)
   || fail "text submit did not send /clear exactly once to fm-api"
 pass "real tmux: an exact live window text submit types and submits once"
 
+verdict=$(
+  tmux() {
+    if [ "$1" = send-keys ] && [ "$4" = -l ]; then
+      command tmux kill-window -t "$SESSION:fm-api" || return 1
+    fi
+    command tmux "$@"
+  }
+  fm_backend_tmux_send_text_submit "$SESSION:fm-api" /clear 1 0.1 0
+)
+[ "$verdict" = send-failed ] && [ ! -s "$SHIM_DIR/prefix-text" ] \
+  || fail "a disappearing window redirected submission to its prefix neighbor"
+
 # --- kill and recovery-grade missing-window classification ------------------
 
 fm_backend_tmux_kill "$TARGET"
