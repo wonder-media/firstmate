@@ -93,10 +93,8 @@ The submit acknowledgement and away-mode supervisor-pane busy guard below still 
 The supervisor guard selects only the detected primary harness's signature rather than a global union of vendor patterns.
 
 `bin/fm-tmux-lib.sh` owns exact type-and-submit mechanics.
-The tmux adapter resolves each send to a single exact pane ID, including for legacy tasks without a bound pane.
-It refuses missing or ambiguous targets, including duplicate window names and numeric pane addresses such as `lab:1.0` when the session also has a window named `1.0`.
-For verified text submission, resolution failure returns `send-failed` before any input.
-Typing and every Enter retry use the same pane ID so a vanished target cannot redirect input to a sibling with a matching prefix.
+Before invoking that core, the tmux adapter requires exact target membership, including for legacy tasks without a bound pane.
+A failed membership check returns `send-failed` without typing or pressing Enter, preventing a vanished window name from prefix-matching a live sibling.
 The core types a message once and retries Enter only until the composer clears.
 Only a proven empty composer is a positive delivery acknowledgement.
 Text left in established structure remains `pending`, text in ambiguous structure remains unproven, and unreadable or unsafe state remains unknown.

@@ -53,9 +53,8 @@ fm_backend_tmux_visible_capture() {  # <target>
 # fm_backend_tmux_send_key: one named key. Tmux can prefix-match a gone target
 # to a live neighbor, so require exact membership before sending the key.
 fm_backend_tmux_send_key() {  # <target> <key>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || return 1
-  tmux send-keys -t "$pane" "$2"
+  fm_backend_tmux_target_exists "$1" || return 1
+  tmux send-keys -t "$1" "$2"
 }
 
 # fm_backend_tmux_send_text_submit: type <text> into <target> once, then
@@ -63,9 +62,8 @@ fm_backend_tmux_send_key() {  # <target> <key>
 # clears. Require exact membership before typing, as for send_key, then use
 # fm_tmux_submit_core (bin/fm-tmux-lib.sh) for verification and echoed verdicts.
 fm_backend_tmux_send_text_submit() {  # <target> <text> <retries> <enter-sleep> <settle>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || { printf 'send-failed'; return 0; }
-  fm_tmux_submit_core "$pane" "${@:2}"
+  fm_backend_tmux_target_exists "$1" || { printf 'send-failed'; return 0; }
+  fm_tmux_submit_core "$@"
 }
 
 # fm_backend_tmux_own_session: print the name of the tmux session this process
@@ -141,9 +139,7 @@ fm_backend_tmux_current_path() {  # <target>
 # (`treehouse get`, the GOTMPDIR export) that already ran this exact sequence
 # inline in fm-spawn.sh. Mirrors `tmux send-keys -t "$T" "<text>" Enter`.
 fm_backend_tmux_send_text_line() {  # <target> <text>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || return 1
-  tmux send-keys -t "$pane" "$2" Enter
+  tmux send-keys -t "$1" "$2" Enter
 }
 
 # fm_backend_tmux_send_literal: send TEXT as literal bytes with no
@@ -151,9 +147,7 @@ fm_backend_tmux_send_text_line() {  # <target> <text>
 # send pauses between the literal send and Enter for the harness to settle).
 # Mirrors `tmux send-keys -t "$T" -l "<text>"`.
 fm_backend_tmux_send_literal() {  # <target> <text>
-  local pane
-  pane=$(fm_backend_tmux_send_pane "$1") || return 1
-  tmux send-keys -t "$pane" -l "$2"
+  tmux send-keys -t "$1" -l "$2"
 }
 
 # fm_backend_tmux_window_inventory: <session-target>'s window names, one per
@@ -186,56 +180,22 @@ fm_backend_tmux_window_inventory() {  # <session-target>
 
 # Resolve one exact window selector in one exact session to its stable id.
 # The shared dispatcher header owns the accepted target grammar.
-fm_backend_tmux_window_id() {  # <session-name> <window-name|index|@id> [conflicting-name]
-  local session=$1 selector=$2 rows window_id window_index window_name match=
+fm_backend_tmux_window_id() {  # <session-name> <window-name|index|@id>
+  local session=$1 selector=$2 rows window_id window_index window_name
   rows=$(LC_ALL=C tmux list-windows -t "=$session" \
     -F '#{window_id}|#{window_index}|#{window_name}' 2>/dev/null) || return 1
   while IFS='|' read -r window_id window_index window_name; do
-    # A numeric pane address must not also identify a literal window.
-    [ -z "${3:-}" ] || [ "$window_name" != "$3" ] || return 1
     case "$selector" in
       @*) [ "$window_id" = "$selector" ] || continue ;;
       *[!0-9]*) [ "$window_name" = "$selector" ] || continue ;;
       *) [ "$window_index" = "$selector" ] || continue ;;
     esac
-    [ -z "$match" ] || return 1
-    match=$window_id
+    printf '%s\n' "$window_id"
+    return 0
   done <<EOF
 $rows
 EOF
-  [ -n "$match" ] || return 1
-  printf '%s\n' "$match"
-}
-
-# Resolve before typing. Only stable pane IDs may reach send-keys or retries.
-fm_backend_tmux_send_pane() {  # <target>
-  local target=$1 session selector window pane index=
-  case "$target" in
-    *:*:*) return 1 ;;
-    %*) [[ "$target" =~ ^%[0-9]+$ ]] || return 1
-        fm_backend_tmux_target_exists "$target" || return 1
-        printf '%s\n' "$target"; return ;;
-    @*) [[ "$target" =~ ^@[0-9]+$ ]] || return 1
-        window=$target ;;
-    *:*)
-      session=${target%%:*}
-      selector=${target#*:}
-      selector=${selector#=}
-      [ -n "${session#=}" ] && [ -n "$selector" ] || return 1
-      if [[ "$selector" =~ ^[0-9]+[.][0-9]+$ ]]; then
-        index=${selector##*.}
-        window=$(fm_backend_tmux_window_id "${session#=}" "${selector%.*}" "$selector") || return 1
-      else
-        window=$(fm_backend_tmux_window_id "${session#=}" "$selector") || return 1
-      fi ;;
-    *) fm_backend_tmux_target_exists "$target" || return 1
-       window="=${target#=}:" ;;
-  esac
-  # display-message can fall back to the active pane for a missing index.
-  pane=$(tmux list-panes -t "$window" -F '#{pane_id} #{pane_index} #{pane_active}' |
-    awk -v idx="$index" '(idx == "" ? $3 == 1 : ($2 "") == (idx "")) {print $1}') || return 1
-  [[ "$pane" =~ ^%[0-9]+$ ]] || return 1
-  printf '%s\n' "$pane"
+  return 1
 }
 
 # Adapter-owned tmux endpoint membership. Every comparison is literal and
