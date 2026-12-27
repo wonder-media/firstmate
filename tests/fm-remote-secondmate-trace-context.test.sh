@@ -56,7 +56,9 @@ state='$TMUX_STATE'
 printf '%s\n' "\$*" >> "\$log"
 case "\${1:-}" in
   has-session|new-session|set-window-option) exit 0 ;;
-  list-panes) "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
+  list-panes)
+    case "\$*" in *'#{pane_current_command}'*) printf 'codex\n'; exit 0 ;; esac
+    "\$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     [ -f "\$state" ] || exit 0
     name=\$(cut -d'|' -f1 "\$state")
@@ -86,7 +88,6 @@ case "\${1:-}" in
   capture-pane) printf '❯\n'; exit 0 ;;
   send-keys) exit 0 ;;
   kill-window) rm -f -- "\$state"; exit 0 ;;
-  list-panes) printf 'codex\n'; exit 0 ;;
 esac
 exit 0
 SH

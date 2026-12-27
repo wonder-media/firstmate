@@ -1379,7 +1379,7 @@ test_send_tmux_contract() {
   run_send_case "$ROOT" "$fb" "$log" "$home" -- "sess:win" --key Escape
   rc=$?
   expect_code 0 "$rc" "fm-send --key should succeed against a live fake pane"
-  assert_contains "$(cat "$log")" $'\x1f''list-panes'$'\x1f''-s'$'\x1f''-t'$'\x1f''=sess' \
+  assert_contains "$(cat "$log")" $'\x1f''list-panes'$'\x1f''-s'$'\x1f''-t'$'\x1f''=sess:' \
     "fm-send --key did not verify the explicit tmux target before sending"
   assert_contains "$(cat "$log")" $'\x1f''Escape' "fm-send --key did not send the named key"
   assert_not_contains "$(cat "$log")" $'\x1f''-l'$'\x1f' "fm-send --key must not type literal text"

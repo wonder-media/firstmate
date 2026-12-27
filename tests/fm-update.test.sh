@@ -54,6 +54,7 @@ new_world() {
 #!/usr/bin/env bash
 set -u
 case "${1:-}" in
+  list-panes) "$0" list-windows -F '#{window_name}' | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) cat "$FM_FAKE_DIR/windows" ;;
   display-message)
     target=

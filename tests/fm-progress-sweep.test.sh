@@ -38,6 +38,10 @@ make_fakebin() {  # <dir>
 #!/usr/bin/env bash
 case "${1:-}" in
   list-panes)
+    if [ "$2" = -s ]; then
+      "$0" list-windows | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'
+      exit 0
+    fi
     for p in ${FM_FAKE_LIVE_PANES:-}; do printf '%s\n' "$p"; done
     exit 0
     ;;

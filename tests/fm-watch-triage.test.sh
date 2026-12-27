@@ -3994,6 +3994,7 @@ test_colliding_endpoints_keep_independent_stale_history() (
   cat > "$fakebin/tmux" <<'SH'
 #!/usr/bin/env bash
 case "$1" in
+  list-panes) "$0" list-windows -F '#{window_name}' | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" $0}'; exit 0 ;;
   list-windows) printf 'a.b\na_b\n' ;;
   capture-pane)
     while [ "$#" -gt 0 ]; do

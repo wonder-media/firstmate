@@ -955,6 +955,7 @@ secondmate_stall_watch() { # <primary> <id> <out> [seconds]
   cat > "$fakebin/tmux" <<SH
 #!/usr/bin/env bash
 case "\${1:-}" in
+  list-panes) "\$0" list-windows -F '#{window_name}' | awk '{print "%" NR "|0|1|@" NR "|" NR-1 "|1|" \$0}'; exit 0 ;;
   list-windows)
     # The watcher asks for session:window. The liveness inventory asks for the
     # window name alone, and a full target there reads as a missing endpoint.
