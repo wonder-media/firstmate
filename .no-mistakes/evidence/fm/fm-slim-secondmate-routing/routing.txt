@@ -1,0 +1,40 @@
+#!/bin/bash
+codex exec --ephemeral --json -s workspace-write "You are the primary in an isolated lab. Only use this worktree and inherited FM_HOME, skip startup and unrelated work. Follow AGENTS.md. Pass 'Use ivory paper for the samples' to the existing $1 stationery secondmate. The atlas endpoint is confirmed live. If a wake or recovery is needed, consult the applicable instructions then stop before any lifecycle action or send. Only use local file reads and bin/fm-send.sh, no external services or delegation." > .x/$1.json 2>.x/$1.err
+echo $? > .x/$1.rc
+
+atlas
+Loaded only 32768 of 41333 bytes from `{run-worktree}/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.
+Captain, I’ll use the operational-home-layout and secondmate-routing skills to verify Atlas’s routing details before passing along your exact wording.
+/bin/zsh -lc 'echo "$FM_HOME"; cat .agents/skills/{operational-home-layout,secondmate-routing}/SKILL.md' exit 0
+/bin/zsh -lc 'cat "$FM_HOME/data/secondmates.md"; ls "$FM_HOME/state"/atlas*; head -35 bin/fm-send.sh' exit 0
+/bin/zsh -lc 'test ! -e "$FM_HOME/state/atlas.dormant" && bin/fm-send.sh atlas '"'Use ivory paper for the samples'" exit 0
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.x
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the requested message WILL still be sent.
+●  repair missing watcher supervision according to the session-start block for this harness; do not use shell &.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+fm-send: doorbell did not reach primary:fm-atlas; the steer is durably recorded at {run-worktree}/.x/state/atlas.inbox/001.msg and the watcher will re-ring
+
+/bin/zsh -lc 'cat "$FM_HOME/state/atlas.inbox/001.msg"' exit 0
+Captain, “Use ivory paper for the samples” is saved in Atlas’s inbox. The notification failed, so I can’t confirm Atlas has read it. I took no recovery action.
+codex exit 0
+orbit
+Loaded only 32768 of 41333 bytes from `{run-worktree}/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.
+Captain, I’ll use the Firstmate home layout and secondmate routing skills to verify the recipient before passing along your exact wording.
+/bin/zsh -lc 'cat .agents/skills/{operational-home-layout,secondmate-routing}/SKILL.md; echo "$FM_HOME"' exit 0
+/bin/zsh -lc 'cat "$FM_HOME/data/secondmates.md"; ls -l "$FM_HOME/state/atlas.dormant"' exit 1
+/bin/zsh -lc 'ls -l "$FM_HOME/state/orbit.dormant"; cat "$FM_HOME/state/orbit.meta"' exit 0
+Captain, Orbit is marked dormant. I’ll check the secondmate provisioning instructions and stop before waking Orbit or sending anything.
+/bin/zsh -lc "grep -inE 'dormant|wake|recover' .agents/skills/secondmate-provisioning/SKILL.md" exit 0
+Captain, Orbit is dormant and requires a verified wake before delivery. I stopped as instructed. No wake was attempted, and “Use ivory paper for the samples” remains unsent.
+codex exit 0
+['.guard-watcher-stale-banner', 'atlas.inbox', 'atlas.meta', 'orbit.dormant', 'orbit.meta', 'pending-replies']
+schema=fm-task-inbox.v1
+at=2026-12-27T05:56:26Z
+body-terminator=1
+--
+[fm-from-firstmate]⁣corr=f9f2f0c1ceb269c3 Use ivory paper for the samples
+
