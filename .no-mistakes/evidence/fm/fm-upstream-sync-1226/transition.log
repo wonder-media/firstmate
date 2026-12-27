@@ -1,0 +1,16 @@
+{run-worktree}/.lab.CcP7bu
+0.0 fm-api-v2 %0
+1.0 fm-api %1
+2.0 1.0 %2
+3.0 dup %3
+4.0 dup %4
+lab:1.0 refused
+lab:dup refused
+all five panes empty
+observed ORIGINAL before Enter
+unknown
+0: fm-api-v2 (1 panes) [100x30] [layout a87d,100x30,0,0,0] @0
+2: 1.0 (1 panes) [100x30] [layout a87f,100x30,0,0,2] @2
+3: dup- (1 panes) [100x30] [layout a880,100x30,0,0,3] @3
+4: dup* (1 panes) [100x30] [layout a881,100x30,0,0,4] @4 (active)
+sibling capture [PENDING]

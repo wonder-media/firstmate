@@ -1,0 +1,21 @@
+0.0 fm-api %0
+1.0 fm-api-v2 %1
+2.0 1.0 %2
+3.0 dup %3
+4.0 dup %4
+lab:dup
+can't find window: dup
+send-failed
+lab:1.0
+unknown
+ORIGINAL
+removing fm-api during settle
+unknown
+window 1
+probe-1.0
+probe-1.0
+PENDING
+PENDING
+window 2
+window 3
+window 4

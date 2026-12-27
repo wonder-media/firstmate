@@ -1,0 +1,59 @@
+{run-worktree}/.lab.ihGAD0
+dormant
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.ihGAD0
+error: --discard-composer applies to 'exit' and 'relaunch' only
+exit 1
+wake
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.ihGAD0
+error: --discard-composer applies to 'exit' and 'relaunch' only
+exit 1
+interrupt
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.ihGAD0
+error: --discard-composer applies to 'exit' and 'relaunch' only
+exit 1
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.ihGAD0
+error: ship spawns require --mode <no-mistakes|direct-PR|local-only>; resolve it at intake from the captain's instruction and the project's registered posture in data/projects.md
+spawn exit 1
+{"schema":"fm-inbox-note.v1","outcome":"created","id":"1798356253-l7WyBT","request_id":null,"saved":true,"announced":true,"acknowledged":false,"path":"{run-worktree}/.lab.ihGAD0/state/inbox/1798356253-l7WyBT.note"}
+default doorbell absent
+{"schema":"fm-inbox-note.v1","outcome":"created","id":"1798356253-RXrg1j","request_id":null,"saved":true,"announced":true,"acknowledged":false,"path":"{run-worktree}/.lab.ihGAD0/state/inbox/1798356253-RXrg1j.note"}
+6630.15223.1798356253
+.
+..
+.wake-queue
+.wake-queue.seq
+.watch-doorbell
+.watcher-down
+inbox
+{
+  "schema": "fm-fleet-snapshot.v1",
+  "backlog": {
+    "path": "{run-worktree}/.lab.ihGAD0/data/backlog.md",
+    "present": true,
+    "records": [
+      {
+        "raw": "- synthetic queue item",
+        "state": "queued",
+        "id": null,
+        "body_lines": [],
+        "order": 1,
+        "body_excerpt": null,
+        "structured": false
+      }
+    ]
+  },
+  "keys": [
+    "backlog",
+    "contributions",
+    "fm_home",
+    "generated",
+    "main_inventory",
+    "roots",
+    "schema",
+    "scout_reports",
+    "secondmate_current",
+    "secondmate_guidance",
+    "secondmate_landed",
+    "tasks"
+  ]
+}

@@ -1,0 +1,5 @@
+{run-worktree}/.ttDi6cT
+scaffolded: {run-worktree}/.ttDi6cT/data/sample/brief.md (ship, mode=local-only; replace {TASK} and {FIRSTMATE_SPEC})
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.ttDi6cT
+error: delivery mismatch for sample: the brief says mode=local-only but this spawn passed --mode direct-PR; correct the flag or re-scaffold the brief so the worker's instructions and the task record agree
+spawn refused 1

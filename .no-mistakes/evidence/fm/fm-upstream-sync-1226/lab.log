@@ -1,0 +1,37 @@
+dormant
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.probe/fm-lab.mgdApA
+error: --discard-composer applies to 'exit' and 'relaunch' only
+rc=1
+wake
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.probe/fm-lab.mgdApA
+error: --discard-composer applies to 'exit' and 'relaunch' only
+rc=1
+interrupt
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.probe/fm-lab.mgdApA
+error: --discard-composer applies to 'exit' and 'relaunch' only
+rc=1
+disabled-no-token
+72037.16302.1798355746
+72079.6693.1798355746
+{
+  "schema": "fm-fleet-snapshot.v1",
+  "fm_home": "{run-worktree}/.probe/fm-lab.mgdApA",
+  "backlog": {
+    "present": true,
+    "path": "{run-worktree}/.probe/fm-lab.mgdApA/data/backlog.md",
+    "records": [
+      {
+        "structured": false,
+        "state": "in_flight",
+        "order": 1,
+        "body_excerpt": null,
+        "id": null,
+        "body_lines": [],
+        "raw": "- lab item"
+      }
+    ]
+  }
+}
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.probe/fm-lab.mgdApA
+error: --mode applies only to ship spawns; a scout delivers a report and a secondmate records its own fixed posture
+rc=1

@@ -1,0 +1,28 @@
+{run-worktree}/.tZmggIK
+unknown
+VALID
+0 fm-api-v2 %0
+1 fm-api %1
+2 1.0 %2
+3 duplicate %3
+4 duplicate %4
+lab:1.0
+send-failed
+lab:duplicate
+send-failed
+window 1
+VALID
+window 2
+window 3
+window 4
+ORIGINAL
+unknown
+missing target
+send-failed
+sibling screen
+PENDING
+       0 {run-worktree}/.tZmggIK/sibling
+       0 {run-worktree}/.tZmggIK/literal
+       0 {run-worktree}/.tZmggIK/a
+       0 {run-worktree}/.tZmggIK/b
+       0 total

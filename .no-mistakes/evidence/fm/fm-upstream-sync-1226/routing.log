@@ -1,0 +1,18 @@
+{run-worktree}/.lab.d6YoEN
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.d6YoEN
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.d6YoEN
+{run-worktree}/bin/fm-spawn.sh: line 4556: cd: {run-worktree}/.lab.d6YoEN/projects/a: No such file or directory
+batch: FAILED to spawn alpha (projects/a)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/.lab.d6YoEN
+{run-worktree}/bin/fm-spawn.sh: line 4556: cd: {run-worktree}/.lab.d6YoEN/projects/b: No such file or directory
+batch: FAILED to spawn beta (projects/b)
+batch exit 1
+0: fm-api-v2* (1 panes) [100x30] [layout a87d,100x30,0,0,0] @0 (active)
+missing short name refused
+submit verdict: send-failed
+fm-api contents
+EXACT
+EXACT
+SECOND
+SECOND
+fm-api-v2 contents
