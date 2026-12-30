@@ -35,12 +35,19 @@
 #   parent_status=          absolute path of parent state/<task_id>.status
 #   parent_status_scan_signature=
 #   request_summary=        short sanitized summary (no secrets by design)
+#   request_body=           the whole request on one line, "\\" and "\n" escaped;
+#                           read it with fm_pending_reply_request_text
 #   created_epoch=          when the expectation was created
 #   delivered_epoch=        when the marked request was confirmed delivered
 #                           (empty until delivery; delivery never resolves)
 #   phase=                  awaiting_report | delivery_unknown | recovery_sending |
 #                           recovery_sent | recovery_failed | recovery_unknown |
-#                           escalated | resolved
+#                           escalated | acknowledged | resolved
+#                           acknowledged: the only correlated lines so far are
+#                           working: or paused:, so the mate has the request and
+#                           no recovery or escalation follows, but it stays open
+#                           until a correlated line reports a result
+#   acked_epoch=            when the request became acknowledged, or empty
 #                           An escalated record with an empty delivered_epoch is
 #                           a delivery-unknown escalation, not a missed report:
 #                           its owner may still resend the same correlation, and
@@ -258,6 +265,11 @@ fm_pending_reply_summarize() {  # <text>
   printf '%s' "$cleaned"
 }
 
+# The whole request as stored in a record, decoded.
+fm_pending_reply_request_text() {  # <record-path>
+  printf '%b' "$(fm_pending_reply_get "$1" request_body)"
+}
+
 fm_pending_reply_get() {  # <record-path> <key>
   local rec=$1 key=$2
   [ -f "$rec" ] || return 0
@@ -356,7 +368,7 @@ fm_pending_reply_embed_corr() {  # <message> <corr_id> <result-var>
 # Does not deliver anything. Fails if parent paths cannot be prepared.
 fm_pending_reply_create() {  # <parent-home> <state-dir> <task_id> <request-text>
   local parent_home=$1 state=$2 task_id=$3 request_text=$4
-  local dir rec corr now summary status_path tmp
+  local dir rec corr now summary body status_path tmp
   [ -n "$parent_home" ] && [ -n "$state" ] && [ -n "$task_id" ] || return 2
   dir=$(fm_pending_reply_dir "$state")
   mkdir -p "$dir" || return 1
@@ -372,6 +384,9 @@ fm_pending_reply_create() {  # <parent-home> <state-dir> <task_id> <request-text
   fi
   now=$(fm_pending_reply_now)
   summary=$(fm_pending_reply_summarize "$request_text")
+  body=${request_text#"$FM_FROMFIRST_MARK"}
+  body=${body//\\/\\\\}
+  body=${body//$'\n'/\\n}
   status_path="$state/${task_id}.status"
   # Prefer absolute parent_status when parent_home/state resolve.
   case "$status_path" in
@@ -391,6 +406,8 @@ parent_home=$parent_home
 parent_status=$status_path
 parent_status_scan_signature=
 request_summary=$summary
+request_body=$body
+acked_epoch=
 created_epoch=$now
 delivered_epoch=
 phase=awaiting_report
@@ -637,17 +654,37 @@ fm_pending_reply_line_resolves() {  # <line> <corr_id>
   fm_pending_reply_text_has_corr "$line" "$corr"
 }
 
-# Scan a status file for a correlated resolve. Prints the matching line or empty.
+# 0 when a correlated line only says the request arrived or is being worked:
+# its verb, past any leading correlation token, is working or paused.
+fm_pending_reply_line_acknowledges() {  # <line>
+  local verb word
+  status_line_verb "$1" verb
+  for word in $verb; do
+    case "$word" in
+      corr=*) continue ;;
+      working|paused) return 0 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+# Scan a status file for a correlated resolve. Prints the first correlated line
+# that reports a result, else the first correlated acknowledgement, else nothing.
 fm_pending_reply_find_resolve_line() {  # <status-file> <corr_id>
-  local status_file=$1 corr=$2 line
+  local status_file=$1 corr=$2 line ack=''
   [ -f "$status_file" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
     [ -n "$line" ] || continue
-    if fm_pending_reply_line_resolves "$line" "$corr"; then
-      printf '%s' "$line"
-      return 0
+    fm_pending_reply_line_resolves "$line" "$corr" || continue
+    if fm_pending_reply_line_acknowledges "$line"; then
+      [ -n "$ack" ] || ack=$line
+      continue
     fi
+    printf '%s' "$line"
+    return 0
   done < "$status_file"
+  printf '%s' "$ack"
   return 0
 }
 
@@ -789,8 +826,23 @@ _fm_pending_reply_try_resolve_locked() {  # <state-dir> <corr_id> [status-file-o
     fi
     return 1
   fi
-  via=$(fm_pending_reply_resolve_via_of_line "$line")
   now=$(fm_pending_reply_now)
+  if fm_pending_reply_line_acknowledges "$line"; then
+    [ -n "$status_override" ] || [ "$unconfirmed" = 1 ] ||
+      fm_pending_reply_set "$rec" parent_status_scan_signature "$signature" || return 1
+    case "$phase" in
+      awaiting_report|delivery_unknown|recovery_sending|recovery_sent) ;;
+      *) return 1 ;;
+    esac
+    if [ -z "$delivered" ]; then
+      fm_pending_reply_mark_delivered "$state" "$corr" "$now" || return 1
+      rm -f "$marker" 2>/dev/null || true
+    fi
+    fm_pending_reply_set "$rec" acked_epoch "$now" || return 1
+    fm_pending_reply_set "$rec" phase acknowledged || return 1
+    return 1
+  fi
+  via=$(fm_pending_reply_resolve_via_of_line "$line")
   if fm_pending_reply_child_result_enabled "$(fm_pending_reply_get "$rec" parent_home)"; then
     child=$(fm_pending_reply_child_result_of_line "$line")
     fm_pending_reply_set "$rec" reply_child_id "${child% *}" || return 1
@@ -1676,6 +1728,10 @@ fm_pending_reply_tick() {  # <state-dir> [checkpoint-command]
       # Cheap no-op unless an escalation for this record is still open; this is
       # the retry that makes the close converge after a transient write failure.
       fm_pending_reply_close_escalation "$state" "$corr" || true
+      continue
+    fi
+    if [ "$phase" = acknowledged ]; then
+      fm_pending_reply_try_resolve "$state" "$corr" || true
       continue
     fi
     fm_pending_reply_reconcile_delivery "$state" "$corr" || true

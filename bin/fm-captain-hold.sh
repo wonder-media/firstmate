@@ -2316,8 +2316,69 @@ EOF
 # still-open task. If tasks-axi is unavailable or its listing cannot be parsed,
 # the guard cannot read the structured record and prints nothing.
 #
+# A second mate's captain call also has a copy here: the
+# `captain-hold-<task>-<n>` decision its home published on this parent's status
+# log. Closing that copy leaves the question held in the mate's own backlog and
+# gone from this home's open list, so command_diverged_mates reports it too,
+# reading that backlog read-only. Only the newest occurrence counts, only a
+# `resolve` close counts, and a remote mate's backlog is not readable from here.
+#
 # Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, in
 # status-log then key order; nothing when the two records agree.
+
+# "<id>\t<title>" for every captain-held, unfinished row of one backlog.
+captain_held_rows() {  # <data-dir>
+  fm_backlog_row_list "$1" --fields hold_kind --limit 10000 2>/dev/null | awk -F, '
+    /^  [A-Za-z0-9._-]+,/ && $NF == "captain" && $2 != "done" {
+      id = $1
+      sub(/^ +/, "", id)
+      title = $0
+      sub(/^[^,]*,[^,]*,[^,]*,[^,]*,/, "", title)
+      sub(/,captain$/, "", title)
+      gsub(/^"|"$/, "", title)
+      gsub(/\\"/, "\"", title)
+      gsub(/\t/, " ", title)
+      print id "\t" title
+    }
+  '
+}
+
+command_diverged_mates() {
+  local resolve held f origin home closed rows id title key
+  resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
+  held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
+  for f in "$STATE"/*.status; do
+    [ -f "$f" ] && [ -r "$f" ] && [ ! -L "$f" ] || continue
+    origin=$(basename "$f"); origin=${origin%.status}
+    [ "$(meta_value "$STATE/$origin.meta" kind)" = secondmate ] || continue
+    home=$(meta_value "$STATE/$origin.meta" home)
+    [ -n "$home" ] && [ -d "$home/data" ] || continue
+    # "<task>\t<key>" for each task whose newest copy ends resolved.
+    closed=$(grep -F '[key=captain-hold-' "$f" 2>/dev/null | while IFS= read -r line; do
+        _fm_decision_fold_action "$line" "$resolve" "$held" secondmate
+        case "$_FM_FOLD_KEY" in captain-hold-?*-[0-9]*) ;; *) continue ;; esac
+        printf '%s\t%s\n' "$_FM_FOLD_KEY" "$_FM_FOLD_VERB"
+      done | awk -F'\t' -v resolve="$resolve" '
+        {
+          n = $1; sub(/.*-/, "", n)
+          if (n !~ /^[0-9]+$/) next
+          id = $1; sub(/^captain-hold-/, "", id); sub(/-[0-9]+$/, "", id)
+          if (!(id in top) || n + 0 >= top[id]) { top[id] = n + 0; key[id] = $1; verb[id] = $2 }
+        }
+        END { for (id in top) if (verb[id] == resolve) print id "\t" key[id] }
+      ' | LC_ALL=C sort)
+    [ -n "$closed" ] || continue
+    rows=$(captain_held_rows "$home/data") || continue
+    while IFS=$'\t' read -r id title; do
+      [ -n "$id" ] || continue
+      key=$(printf '%s\n' "$closed" | awk -F'\t' -v id="$id" '$1 == id { print $2; exit }')
+      [ -n "$key" ] || continue
+      printf '%s\t%s\t%s\t%s\n' "$id" "$origin" "$key" "$(sanitize_field "$title")"
+    done <<EOF
+$rows
+EOF
+  done
+}
 
 # Every still-open task id in this home's backlog, one per line. Only the first
 # two comma-separated listing fields are read - both are slugs that precede any
@@ -2362,6 +2423,7 @@ command_diverged() {
   # compatibility floor and its extra probes: a listing this parser cannot read
   # simply yields no candidates and the report stays silent.
   command -v tasks-axi >/dev/null 2>&1 || return 0
+  command_diverged_mates
   ids=$(open_task_ids) || return 0
   [ -n "$ids" ] || return 0
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}

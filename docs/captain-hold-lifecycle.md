@@ -478,6 +478,9 @@ It flags exactly one condition, where all of these hold:
 - The task still carries the captain-hold annotations.
 - The task's key was closed on the status side by the resolve verb, resolved through the collapsed identity (the key is the task id) or the legacy derived one.
 
+It also flags a second mate's call whose copy this home closed: the newest `captain-hold-<task>-<n>` key on that mate's status log ends with the resolve verb while the mate's own backlog still holds the task for the captain.
+That backlog is read, never written, and only a local mate's can be read.
+
 It closes nothing, ever.
 A captain call closed wrongly leaves review entirely, so both reconciliation directions stay human-owned, and the printed hint names both.
 
@@ -560,6 +563,7 @@ The suite does not test the accepted merge-to-cleanup re-hold window or asynchro
 - The reconstructed silent-divergence case is signalled.
   A status resolution over a still-open captain-held task reaches both `diverged` and the drain's `RECORD DIVERGENCE` section, under the collapsed and the legacy identity alike.
   The backlog task, its hold, and the status log all survive the report unchanged, and the printed hint names both reconciliation directions.
+- A closed main copy of a second mate's call is signalled while the mate still holds it, and is silent once the copy is re-raised or the mate closes the task.
 - The false-signal boundary holds.
   A captain call with no routed work item, a verified `captain-held` transfer, a still-open status decision, an already answered call, and an ordinary task whose keyed question was answered all stay silent.
 

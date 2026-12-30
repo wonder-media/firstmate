@@ -618,7 +618,8 @@ _fm_status_untimed() {  # <status-line> <out-var> -> line without a time tag
 # legitimately match on, so scanning stops there. The caller's own bytes are
 # untouched: this writes a throwaway copy used for matching only.
 _fm_status_unstamped() {  # <status-line> <out-var> -> line with its stamp removed
-  local __fm_unstamped_rest=$1 __fm_unstamped_keep='' __fm_unstamped_before
+  local __fm_unstamped_rest __fm_unstamped_keep='' __fm_unstamped_before
+  _fm_status_reply_shape "$1" __fm_unstamped_rest
   while :; do
     case "$__fm_unstamped_rest" in *\[at=*\]*) ;; *) break ;; esac
     __fm_unstamped_before=${__fm_unstamped_rest%%\[at=*}
@@ -740,12 +741,63 @@ _fm_classify_is_corr_token() {  # <word>
   return 1
 }
 
+# Second-mate reply shapes. Besides the canonical "<verb> [key=...]: <note>",
+# mates write a line led by a timestamp (ISO-8601 or epoch seconds), by a
+# "[fm-from-<mate>]" or "[corr=...]" tag (with any correlation tokens after it),
+# or with an unbracketed "key=<slug>" right after the verb. This is the one
+# place those are rewritten to the canonical line, and only for needs-decision,
+# blocked, working, and paused: a shaped line can open a question but never
+# close one, so resolved, captain-held, done, and failed stay strict. A line led
+# by a bare correlation token, or by the "[fm-from-firstmate]" request marker
+# (a quoted request), is left as it is.
+_fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else unchanged
+  local __fm_rs_rest=$1 __fm_rs_word __fm_rs_led='' __fm_rs_head __fm_rs_slug
+  printf -v "$2" '%s' "$1"
+  case "$1" in
+    [0-9]*|\[*|'needs-decision key='*|'blocked key='*) ;;
+    *) return 0 ;;
+  esac
+  while :; do
+    __fm_rs_word=${__fm_rs_rest%%[[:space:]]*}
+    case "$__fm_rs_word" in
+      '[fm-from-firstmate]') return 0 ;;
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]*) ;;
+      [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+      '[fm-from-'*']'|'[corr='*']') ;;
+      *)
+        [ -n "$__fm_rs_led" ] || break
+        _fm_classify_is_corr_token "$__fm_rs_word" || break
+        ;;
+    esac
+    __fm_rs_led=1
+    __fm_rs_rest=${__fm_rs_rest#"$__fm_rs_word"}
+    __fm_rs_rest=${__fm_rs_rest#"${__fm_rs_rest%%[![:space:]]*}"}
+  done
+  case "$__fm_rs_rest" in
+    needs-decision[[:space:]:[]*|blocked[[:space:]:[]*|working[[:space:]:[]*|paused[[:space:]:[]*) ;;
+    *) return 0 ;;
+  esac
+  case "$__fm_rs_rest" in
+    'needs-decision key='*:*|'blocked key='*:*)
+      __fm_rs_head=${__fm_rs_rest%%:*}
+      __fm_rs_slug=${__fm_rs_head#* key=}
+      __fm_rs_slug=${__fm_rs_slug%%[[:space:]]*}
+      if _fm_decision_slug_ok "$__fm_rs_slug"; then
+        __fm_rs_rest="${__fm_rs_head%% *} [key=$__fm_rs_slug]${__fm_rs_head#* key="$__fm_rs_slug"}:${__fm_rs_rest#*:}"
+      fi
+      ;;
+  esac
+  printf -v "$2" '%s' "$__fm_rs_rest"
+}
+
 # Printed, or assigned to <out-var> when one is given, so a per-line caller on a
 # hot path can take the verb without forking a command substitution. Under bash's
 # dynamic scope an <out-var> named like one of this function's own locals (v, out,
 # word) would be assigned here and lost, so callers pass a distinct name.
 status_line_verb() {  # <status-line> [<out-var>] -> leading verb word
-  local v=${1%%:*} out='' word
+  local v out='' word
+  _fm_status_reply_shape "$1" v
+  v=${v%%:*}
   v=${v%%\[*}
   v=${v#"${v%%[![:space:]]*}"}
   v=${v%"${v##*[![:space:]]}"}
@@ -1260,7 +1312,7 @@ status_key_closing_verb() {  # <status-file> <key>
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
   candidates=$(grep -E \
-    "^[[:space:]]*(needs-decision|blocked|done|failed|$resolve|$held)[[:space:]:[]" \
+    "^[[:space:]]*(needs-decision|blocked|done|failed|$resolve|$held)[[:space:]:[]|^([0-9]|\[|(needs-decision|blocked) key=).*(needs-decision|blocked)" \
     "$f") || [ "$?" -eq 1 ] || candidates=$(cat "$f")
   while IFS= read -r line || [ -n "$line" ]; do
     status_line_verb "$line" event
@@ -1425,10 +1477,11 @@ _fm_open_decisions_cursor_path() {  # <status-file>
 # malformed worker stamp whose colons used to pose as the head/note separator
 # no longer opens or closes anything; cursors folded under that reading are
 # discarded.
+# 10: second-mate reply shapes (_fm_status_reply_shape) now open questions.
 # Version 4 was already spent on the bracketed-tag parser change above, and a
 # cursor persisted under that reading predates this one, so it must still be
 # discarded and rebuilt from byte 0 under the new reading.
-FM_OPEN_DECISIONS_FOLD_VERSION=9
+FM_OPEN_DECISIONS_FOLD_VERSION=10
 
 # Portable device:inode identity for the rotation/recreation check below.
 _fm_open_decisions_file_ident() {  # <file> -> strongest available identity

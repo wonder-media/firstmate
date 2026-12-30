@@ -2824,6 +2824,78 @@ test_board_answer_reaches_the_keyed_answer_intake
 test_chat_channel_feeds_the_same_keyed_answer_intake
 test_origin_slug_validation_precedes_path_construction
 test_status_resolution_over_an_open_hold_is_signalled
+test_closed_copy_of_a_secondmate_hold_is_signalled_while_the_mate_holds_it() {
+  local home mate out drain id=sample-mate-call
+  home=$(make_home mate-copy-main)
+  mate=$(make_home mate-copy-owner)
+  tasks_in "$mate" add "$id" "Choose the sample route" --kind captain --repo sample >/dev/null \
+    || fail "could not create the mate's captain call"
+  tasks_in "$mate" hold "$id" --reason "captain choice pending" --kind captain >/dev/null \
+    || fail "could not hold the mate's captain call"
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  cat > "$home/state/mate.status" <<EOF
+needs-decision [key=captain-hold-$id-1]: captain hold $id: choose
+resolved [key=captain-hold-$id-1]: cleanup: duplicate, tracked on mate:$id
+EOF
+  out=$(run_captain "$home" diverged) || fail "diverged failed on a second mate's closed copy"
+  [ "$out" = "$id	mate	captain-hold-$id-1	Choose the sample route" ] \
+    || fail "closing main's copy hid a question the mate still holds: $out"
+  drain=$(run_drain "$home") || fail "the drain failed on a second mate's closed copy"
+  printf '%s\n' "$drain" | grep -F "$id [key=captain-hold-$id-1]" >/dev/null \
+    || fail "the closed copy never reached the drain: $drain"
+
+  # Re-raising the question puts it back on the open list, so nothing to report.
+  printf 'needs-decision [key=captain-hold-%s-1]: captain hold %s: choose\n' "$id" "$id" \
+    >> "$home/state/mate.status"
+  out=$(run_captain "$home" diverged) || fail "diverged failed after the re-raise"
+  [ -z "$out" ] || fail "an open copy was reported as hidden: $out"
+
+  # Once the owner no longer holds it, a closed copy is simply closed.
+  printf 'resolved [key=captain-hold-%s-1]: captain hold %s: answered\n' "$id" "$id" \
+    >> "$home/state/mate.status"
+  tasks_in "$mate" 'done' "$id" >/dev/null || fail "could not close the mate's call"
+  out=$(run_captain "$home" diverged) || fail "diverged failed after the owner closed it"
+  [ -z "$out" ] || fail "a question the owner closed was still reported: $out"
+  pass "a closed main copy stays visible exactly while the second mate still holds the question"
+}
+
+test_closed_copy_of_a_secondmate_hold_is_signalled_while_the_mate_holds_it
+test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
+  local home mate out
+  home=$(make_home waiting-main)
+  mate=$(make_home waiting-owner)
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate" window=x
+  tasks_in "$home" add wait-person "Sample item, waiting on the captain" >/dev/null
+  tasks_in "$home" add wait-name "Sample notice" >/dev/null
+  printf 'Status: awaiting Dana before the send.\n' > "$home/body.txt"
+  tasks_in "$home" update wait-name --body-file "$home/body.txt" >/dev/null
+  tasks_in "$home" add late-promise "Sample export, promised for Tue Dec 22" >/dev/null
+  tasks_in "$home" add future-promise "Report due 2027-01-09" >/dev/null
+  tasks_in "$home" add plain-row "Tidy the sample list" >/dev/null
+  tasks_in "$home" add held-row "Waiting on the captain" >/dev/null
+  tasks_in "$home" hold held-row --reason "captain choice" --kind captain >/dev/null
+  tasks_in "$mate" add mate-wait "Sample job, waiting on captain" >/dev/null
+  out=$(
+    export PATH="$home/fakebin:$PATH" REAL_TASKS_AXI="$TASKS_AXI_BIN"
+    export STATE="$home/state" DATA="$home/data" SCRIPT_DIR="$ROOT/bin" FM_HOME="$home"
+    export FM_RECORD_HYGIENE_TODAY=2026-12-29
+    for lib in fm-classify-lib fm-backend fm-tasks-axi-lib fm-backlog-transition-lib fm-timeout-lib fm-record-hygiene-lib; do
+      # shellcheck source=/dev/null
+      . "$ROOT/bin/$lib.sh"
+    done
+    record_hygiene_report
+  )
+  for row in 'wait-person (waits on someone)' 'wait-name (waits on someone)' \
+    'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
+    assert_contains "$out" "RECORD_HYGIENE: open, not held: $row" "a waiting row was not listed: $row"
+  done
+  for row in future-promise plain-row held-row; do
+    assert_not_contains "$out" "$row" "a row that is not waiting was listed: $row"
+  done
+  pass "the record review lists open, unheld rows waiting on a person or past a promised date"
+}
+
+test_record_hygiene_lists_unheld_rows_waiting_on_someone
 test_legitimate_holds_produce_no_divergence_signal
 test_verify_resolves_a_hold_migrated_to_beads_notes
 test_verify_resolves_a_hold_migrated_under_the_configured_prefix

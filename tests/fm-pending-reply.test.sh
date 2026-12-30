@@ -141,6 +141,38 @@ latest_record_body() {  # <home> <task>
 
 # --- tests ------------------------------------------------------------------
 
+test_acknowledgement_keeps_the_whole_ask_open_until_a_result() {
+  local home state corr status rec ask
+  home=$(setup_parent ack-only)
+  state="$home/state"
+  export FM_PENDING_REPLY_NOW=1000
+  ask=$'Audit the ledger for the captain.\nKeep the \\n literal and '"$(printf 'x%.0s' $(seq 1 200))"' END'
+  corr=$(fm_pending_reply_create "$home" "$state" "hibit" "$ask")
+  rec=$(fm_pending_reply_path "$state" "$corr")
+  [ "$(fm_pending_reply_request_text "$rec")" = "$ask" ] || fail "the whole ask was not stored"
+  fm_pending_reply_mark_delivered "$state" "$corr"
+  status="$state/hibit.status"
+  printf 'working [corr=%s]: received, on it\n' "$corr" > "$status"
+  if fm_pending_reply_try_resolve "$state" "$corr"; then
+    fail "an acknowledgement resolved the request"
+  fi
+  [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "phase should be acknowledged"
+  fm_pending_reply_task_has_open "$state" hibit || fail "an acknowledged request must stay open"
+  fm_pending_reply_tick "$state"
+  [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "the tick moved an acknowledged request"
+  export FM_PENDING_REPLY_NOW=9000
+  fm_pending_reply_mark_turn_completed "$state" "$corr" request
+  if FM_PENDING_REPLY_SEND_HOOK=true fm_pending_reply_send_recovery "$state" "$corr" 2>/dev/null \
+    || fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null; then
+    fail "an acknowledged request must not be chased or escalated"
+  fi
+  printf '2026-12-15T21:04:11Z working corr=%s: still on it\ndone [corr=%s]: ledger clean\n' \
+    "$corr" "$corr" >> "$status"
+  fm_pending_reply_tick "$state"
+  [ "$(phase_of "$state" "$corr")" = resolved ] || fail "a result should resolve an acknowledged request"
+  pass "an acknowledgement keeps the whole ask open until a result arrives"
+}
+
 test_normal_correlated_reply_resolves_once() {
   local home state corr status rec
   home=$(setup_parent resolve-once)
@@ -352,7 +384,7 @@ test_recovery_fresh_status_read_resolves_before_firing() {
   # stat timestamp granularity): the cache now matches the file that holds it,
   # so only a read that bypasses the cache can find the reply.
   rec=$(fm_pending_reply_path "$state" "$corr")
-  printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+  printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
   fm_pending_reply_set "$rec" parent_status_scan_signature "$(fm_pending_reply_file_signature "$status")"
   if fm_pending_reply_try_resolve "$state" "$corr"; then
     fail "setup: the cached signature should hide the reply from a cached read"
@@ -378,7 +410,7 @@ test_recovery_fresh_status_read_resolves_before_firing() {
   export FM_PENDING_REPLY_NOW=31120
   fm_pending_reply_send_recovery "$state" "$corr" || fail "setup: recovery send failed"
   fm_pending_reply_mark_turn_completed "$state" "$corr" recovery
-  printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+  printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
   fm_pending_reply_set "$rec" parent_status_scan_signature "$(fm_pending_reply_file_signature "$status")"
   export FM_PENDING_REPLY_NOW=31240
   fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null \
@@ -391,7 +423,7 @@ test_recovery_fresh_status_read_resolves_before_firing() {
 
   unset FM_PENDING_REPLY_SEND_HOOK
   export FM_PENDING_REPLY_GRACE_SECS=0
-  pass "one fresh status read immediately before firing catches a just-landed reply, any verb"
+  pass "one fresh status read immediately before firing catches a just-landed result"
 }
 
 test_partial_resolve_write_blocks_firing() {
@@ -417,7 +449,7 @@ test_partial_resolve_write_blocks_firing() {
     corr=$(fm_pending_reply_create "$home" "$state" "hibit" "partial resolve before recovery")
     fm_pending_reply_mark_delivered "$state" "$corr"
     fm_pending_reply_mark_turn_completed "$state" "$corr" request
-    printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+    printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
     if FAIL_RESOLVED_EPOCH=1 FM_PENDING_REPLY_SEND_HOOK=recovery_hook fm_pending_reply_send_recovery "$state" "$corr" 2>/dev/null; then
       fail "recovery must not fire after a partial resolve"
     fi
@@ -431,7 +463,7 @@ test_partial_resolve_write_blocks_firing() {
     FM_PENDING_REPLY_SEND_HOOK=true fm_pending_reply_send_recovery "$state" "$corr" \
       || fail "setup: recovery send failed"
     fm_pending_reply_mark_turn_completed "$state" "$corr" recovery
-    printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+    printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
     FAIL_RESOLVED_EPOCH=1 fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null || true
     [ "$(phase_of "$state" "$corr")" = resolved ] \
       || fail "partial resolve should block escalation, got $(phase_of "$state" "$corr")"
@@ -2468,6 +2500,7 @@ test_new_id_falls_back_without_openssl() {
 # --- run --------------------------------------------------------------------
 
 test_child_results_are_off_by_default
+test_acknowledgement_keeps_the_whole_ask_open_until_a_result
 test_normal_correlated_reply_resolves_once
 test_completed_turn_no_report_triggers_one_recovery
 test_recovery_waits_while_the_mate_has_an_open_decision
