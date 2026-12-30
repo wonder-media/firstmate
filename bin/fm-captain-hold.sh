@@ -2242,7 +2242,7 @@ EOF
       if [ "${#transfers[@]}" -gt 0 ]; then
         transfer_rc=0
         fm_wake_status_append_self_announced "$STATE" "$status_file" "${transfers[@]}" || transfer_rc=$?
-        [ "$transfer_rc" -ne 2 ] || fail "cannot append the captain-held transfer for $origin"
+        [ "$transfer_rc" -lt 2 ] || fail "cannot append the captain-held transfer for $origin"
       fi
     fi
   fi

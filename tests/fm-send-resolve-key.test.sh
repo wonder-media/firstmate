@@ -798,6 +798,47 @@ test_stamped_close_line_stays_within_the_status_line_cap() {
   pass "fm-send --resolve-key: a stamped close line stays inside the status-line cap"
 }
 
+test_owner_close_races() {
+  local scenario home fb diagnostic key=captain-hold-choice-1
+  for scenario in veto reopen; do
+    home=$(setup_home "$scenario")
+    fb=$(make_stubs "$home")
+    mkdir -p "$home/data"
+    fm_write_secondmate_meta "$home/state/domain.meta" "$home" "sess:fm-domain"
+    printf 'needs-decision [key=%s]: choose\n' "$key" > "$home/state/domain.status"
+    cat > "$fb/tasks-axi" <<'SH'
+#!/usr/bin/env bash
+if [ "$SCENARIO" = veto ] && [ -f "$FM_HOME/checked" ]; then
+  printf '  state: open\n  hold_kind: captain\n'
+else
+  touch "$FM_HOME/checked"
+  printf '  state: done\n'
+fi
+SH
+    cat > "$fb/size" <<'SH'
+#!/usr/bin/env bash
+if [ "$SCENARIO" = reopen ] && tail -1 "$1" | grep -q '^resolved '; then
+  printf 'needs-decision [key=captain-hold-choice-1]: choose again\n' >> "$1"
+fi
+wc -c < "$1" | tr -d ' '
+SH
+    chmod +x "$fb/tasks-axi" "$fb/size"
+    if diagnostic=$(env PATH="$fb:$PATH" SCENARIO="$scenario" FM_STATUS_SIZE_READER="$fb/size" \
+      FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_SEND_LOG="$home/log" FM_SEND_SETTLE=0 \
+      "$SEND" fm-domain --resolve-key "$key" yes 2>&1); then
+      fail "$scenario should leave the decision open"
+    fi
+    assert_contains "$diagnostic" "answer was delivered" "$scenario failed before delivery: $diagnostic"
+    assert_not_contains "$diagnostic" ">>" "$scenario suggested an unguarded append"
+    if [ "$scenario" = veto ]; then
+      assert_not_contains "$(cat "$home/state/domain.status")" "resolved" "owner veto bypassed"
+    else
+      assert_contains "$diagnostic" "still open" "reopened decision was missed"
+    fi
+    pass "fm-send protects a hold after $scenario without suggesting a direct write"
+  done
+}
+
 test_failed_close_recovery_command_is_shell_safe() {
   local dir fb log home err marker answer rc diagnostic manual out
   dir="$TMP_ROOT/manual-close"; mkdir -p "$dir"
@@ -1195,6 +1236,7 @@ test_unrelated_writer_cannot_close_or_hijack_reserved_key
 test_unclosable_reserved_key_refuses_before_send
 test_long_decision_key_refuses_before_send
 test_stamped_close_line_stays_within_the_status_line_cap
+test_owner_close_races
 test_failed_close_recovery_command_is_shell_safe
 test_remote_reserved_pending_reply_key_closes_locally
 test_decision_answer_partition_relocates_under_the_record

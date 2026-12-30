@@ -3446,7 +3446,7 @@ fm_mate_hold_can_close() (
 # and one that suppresses a repeat must ask status_event_recorded rather than
 # compare exact bytes.
 # Returns 0 appended and self-announced, 1 appended but left for the watcher
-# (the safe direction), 2 the append itself failed.
+# (the safe direction), 2 the append itself failed, 3 the owner refused closure.
 fm_wake_status_append_self_announced() {  # <state> <status-file> <line>...
   local state=$1 file=$2 line appended=0 pre_size='' pre_ident='' post_size post_ident
   local classified folded lag span_rc=0
@@ -3457,7 +3457,7 @@ fm_wake_status_append_self_announced() {  # <state> <status-file> <line>...
     case "$line" in
       'resolved [key=captain-hold-'*|'captain-held [key=captain-hold-'*)
         local key=${line#*key=}
-        fm_mate_hold_can_close "$file" "${key%%]*}" || return 2 ;;
+        fm_mate_hold_can_close "$file" "${key%%]*}" || return 3 ;;
     esac
     stamped+=("$(status_stamp_line "$line")")
   done
