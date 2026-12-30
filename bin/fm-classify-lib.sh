@@ -745,8 +745,8 @@ _fm_classify_is_corr_token() {  # <word>
 # mates write a line led by a timestamp (ISO-8601 or epoch seconds), by a
 # "[fm-from-<mate>]" or "[corr=...]" tag (with any correlation tokens after it),
 # or with an unbracketed "key=<slug>" right after the verb. This is the one
-# place those are rewritten to the canonical line, and only for needs-decision,
-# blocked, working, and paused: a shaped line can open a question but never
+# place those are rewritten to the canonical line, and only for needs-decision
+# and blocked: a shaped line can open a question but never
 # close one, so resolved, captain-held, done, and failed stay strict. A line led
 # by a bare correlation token, or by the "[fm-from-firstmate]" request marker
 # (a quoted request), is left as it is.
@@ -774,7 +774,7 @@ _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else un
     __fm_rs_rest=${__fm_rs_rest#"${__fm_rs_rest%%[![:space:]]*}"}
   done
   case "$__fm_rs_rest" in
-    needs-decision[[:space:]:[]*|blocked[[:space:]:[]*|working[[:space:]:[]*|paused[[:space:]:[]*) ;;
+    needs-decision[[:space:]:[]*|blocked[[:space:]:[]*) ;;
     *) [ "${3-}" = reply ] || return 0 ;;
   esac
   case "$__fm_rs_rest" in
@@ -1312,7 +1312,7 @@ status_key_closing_verb() {  # <status-file> <key>
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
   candidates=$(grep -E \
-    "^[[:space:]]*(needs-decision|blocked|done|failed|$resolve|$held)[[:space:]:[]|^([0-9]|\[|(needs-decision|blocked) key=).*(needs-decision|blocked)" \
+    "^[[:space:]]*(needs-decision|blocked|done|failed|$resolve|$held)[[:space:]:[]|^([0-9]|\[).*(needs-decision|blocked)" \
     "$f") || [ "$?" -eq 1 ] || candidates=$(cat "$f")
   while IFS= read -r line || [ -n "$line" ]; do
     status_line_verb "$line" event

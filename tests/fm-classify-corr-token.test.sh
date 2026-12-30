@@ -815,10 +815,14 @@ test_secondmate_reply_shapes_open_but_never_close() {
       *) fail "a second mate's reply shape did not open its question: $shape" ;;
     esac
     printf 'resolved [key=shaped]: answered\n' >> "$state/shape-$n.status"
+    [ "$(status_key_closing_verb "$state/shape-$n.status" shaped)" = resolved ] \
+      || fail "a bracketed resolution did not close $shape"
   done
 
-  [ "$(status_key_closing_verb "$state/shape-$n.status" shaped)" = resolved ] \
-    || fail "a bare-key opener must pair with a bracketed resolution"
+  for shape in '2026-12-15T21:04:11Z' '[fm-from-mate]'; do
+    status_is_paused "$shape paused: wait" && fail "a prefixed reply paused the worker"
+    [ "$(status_line_verb "$shape working: progress")" != working ] || fail "a prefixed reply changed worker state"
+  done
 
   # A prefixed or echoed line may add a question, never remove one.
   printf 'needs-decision [key=held]: a real captain decision\n' > "$state/stays.status"

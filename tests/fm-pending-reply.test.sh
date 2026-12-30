@@ -151,6 +151,9 @@ test_result_verbs_and_acknowledged_restatement() {
   for verb in done blocked needs-decision failed resolved; do
     corr=$(fm_pending_reply_create "$home" "$state" mate "audit")
     fm_pending_reply_mark_delivered "$state" "$corr"
+    printf 'needs-decision [corr=%s] [key=client/approval]: approve?\nblocked [corr=%s]\n' \
+      "$corr" "$corr" >> "$state/mate.status"
+    printf '[corr=%s] blocked [key=pending-reply-test]: unrelated\n' "$corr" >> "$mate/state/mate.status"
     printf 'corr=%s %s [key=choice]: ask\n' "$corr" "$verb" >> "$state/mate.status"
     printf 'note [corr=%s]: received\nunknown corr=%s: waiting\n' "$corr" "$corr" >> "$state/mate.status"
     fm_pending_reply_tick "$state"

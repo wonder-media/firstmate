@@ -657,7 +657,12 @@ fm_pending_reply_line_acknowledges() {
   _fm_status_reply_shape "$1" shaped reply
   status_line_verb "$shaped" verb
   case "$verb" in
-    done|needs-decision|blocked|failed|resolved) return 1 ;;
+    done|failed|resolved) return 1 ;;
+    needs-decision|blocked)
+      local _FM_FOLD_ACTION _FM_FOLD_KEY _FM_FOLD_VERB _FM_FOLD_NOTE
+      _fm_decision_fold_action "$1" "${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}" \
+        "${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}" secondmate
+      [ "$_FM_FOLD_ACTION" != open ] ;;
     *) return 0 ;;
   esac
 }
