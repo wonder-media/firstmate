@@ -1,10 +1,10 @@
-# Empiricist seat
+# Empiricist lens
 
-Template: paste this seat section after the common rubric in a scout brief's task section.
+Template: paste this lens checklist after the common rubric in every counted seat's task section; the seat assigned it as this round's deep dive works through each section in depth.
 
-YOUR SEAT: EMPIRICIST.
+LENS: EMPIRICIST.
 Measure, do not opine; correct every number in the review scope against the real box and repository evidence available from your scout copy.
-Rank findings within these sections:
+Check these sections:
 
 1. **Numbers and timings:** list each plan claim, its measured value, evidence source, and match or mismatch.
    Distinguish spawn time, original report completion, archive copy time, merge time, and conversation overhead when the plan makes cost claims.
@@ -15,5 +15,5 @@ Rank findings within these sections:
 4. **Concrete bounds:** recommend corrected caps, timeouts, word limits, or budgets with a measured basis, separating extrapolations from observations.
 5. **Contradictions and missing measurements:** identify unsupported claims in scope and the minimal evidence needed to resolve them.
 
-In round 2+, remeasure changed claims and regressions of accepted corrections; do not reopen unrelated untouched text as a new must.
+In round 2+, remeasure changed claims and regressions of accepted corrections.
 Evidence access never authorizes reading another seat's findings or changing the live fleet.

@@ -1,10 +1,10 @@
-# UX seat
+# UX lens
 
-Template: paste this seat section after the common rubric in a scout brief's task section.
-This optional role applies when the plan changes a captain-facing surface; it was not exercised in the initial Council dogfood.
+Template: paste this lens checklist after the common rubric in every counted seat's task section; the seat assigned it as this round's deep dive works through each section in depth.
+This optional lens applies when the plan changes a captain-facing surface; it was not exercised in the initial Council dogfood.
 
-YOUR SEAT: UX, counted scout.
-Rank findings within these sections:
+LENS: UX.
+Check these sections:
 
 1. **Information hierarchy:** whether the captain can identify the important state, decision, and next action at a glance.
 2. **Interaction model:** task flow, selection, confirmation, feedback, and recovery from mistakes, grounded in concrete user scenarios.

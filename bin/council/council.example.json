@@ -15,16 +15,15 @@
     "note": "Domain-neutral cold read without the research brief; uncounted direct CLI output. Counted promotion requires agy verification on the running host and an ordinary scout dispatch."
   },
   "caps": {
-    "max_rounds": 3,
+    "max_rounds": 6,
     "minimum_counted_reports": 3,
-    "review_words": 2000,
-    "economist_words": 1000,
+    "review_words": 3000,
     "seat_deadline_minutes": 15,
     "no_status_check_minutes": 5,
     "replacements_per_seat_per_round": 1,
     "minimum_provider_families": 3,
     "max_family_share": 0.5,
-    "document_set_review_words": 3000,
+    "document_set_review_words": 4000,
     "document_set_deadline_minutes": 25
   },
   "research": {
@@ -39,50 +38,40 @@
     "deal": {
       "research_tier": "light",
       "role_directory": "bin/council/roles/deal",
-      "required_lenses": ["structure", "fact-check", "money", "risk", "operator", "counterparty"],
-      "cross_family_lenses": ["structure", "counterparty"],
+      "required_lenses": ["structure", "counterparty", "risk", "fact-check", "money", "operator"],
       "default_roster": ["governance", "risk", "facts", "operations"],
       "seats": {
         "governance": {
-          "rule": "council deal governance seat",
-          "lenses": ["structure", "counterparty"]
+          "rule": "council deal governance seat"
         },
         "risk": {
-          "rule": "council deal risk seat",
-          "lenses": ["risk", "counterparty"]
+          "rule": "council deal risk seat"
         },
         "facts": {
-          "rule": "council deal facts seat",
-          "lenses": ["fact-check", "money"]
+          "rule": "council deal facts seat"
         },
         "operations": {
-          "rule": "council deal operations seat",
-          "lenses": ["operator", "structure"]
+          "rule": "council deal operations seat"
         }
       }
     },
     "marketing": {
       "research_tier": "light",
       "role_directory": "bin/council/roles/marketing",
-      "required_lenses": ["strategy", "measurement", "economics", "claims", "audience", "competitor"],
-      "cross_family_lenses": ["strategy", "claims"],
+      "required_lenses": ["strategy", "claims", "measurement", "economics", "audience", "competitor"],
       "default_roster": ["strategy", "measurement", "economics", "audience"],
       "seats": {
         "strategy": {
-          "rule": "council marketing strategy seat",
-          "lenses": ["strategy", "competitor"]
+          "rule": "council marketing strategy seat"
         },
         "measurement": {
-          "rule": "council marketing measurement seat",
-          "lenses": ["measurement", "strategy"]
+          "rule": "council marketing measurement seat"
         },
         "economics": {
-          "rule": "council marketing economics seat",
-          "lenses": ["economics", "claims"]
+          "rule": "council marketing economics seat"
         },
         "audience": {
-          "rule": "council marketing audience seat",
-          "lenses": ["audience", "claims"]
+          "rule": "council marketing audience seat"
         }
       }
     }

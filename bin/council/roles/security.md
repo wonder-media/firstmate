@@ -1,10 +1,10 @@
-# Security seat
+# Security lens
 
-Template: paste this seat section after the common rubric in a scout brief's task section.
+Template: paste this lens checklist after the common rubric in every counted seat's task section; the seat assigned it as this round's deep dive works through each section in depth.
 
-YOUR SEAT: SECURITY.
+LENS: SECURITY.
 Attack the plan; every finding names asset, attacker capability, path, and scout-copy evidence.
-Rank findings within these sections:
+Check these sections:
 
 1. **Threat model:** who reaches the new surface, with or without credentials, and which assets it newly exposes or moves.
 2. **Identity and authentication:** proof of identity, token lifetime, replay, and yield of a stolen or guessed credential.

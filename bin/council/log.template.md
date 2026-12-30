@@ -7,7 +7,7 @@ Planner: {name and authoritative home}; model/provider family: {actual model/fam
 Domain pack: {software/deal/marketing}; input/output type: {plan/packet/proposal}; research tier: {none/light/deep}.
 Document authors and model/provider families: {manifest anchors or unknown with reasons}.
 Planner-family seat exception: {captain authorization for this run or none}; data-sharing permission: {record reference}.
-Selected roster: {counted seats and advisory}; round cap: {1-3}.
+Selected roster: {counted seats and advisory}; check-in round: {1-6}; lens pool: {lenses}.
 Times use {timezone/UTC offset} and full dates; missing evidence is `unknown: {reason}`, never a guessed value.
 
 ## Versions
@@ -24,13 +24,13 @@ Times use {timezone/UTC offset} and full dates; missing evidence is `unknown: {r
 
 ## Seat usage and family coverage
 
-| round | seat/attempt | actual provider family | assigned lenses | inherited logical seat rows | input tokens | output tokens | USD | evidence or unknown reason |
+| round | seat/attempt | actual provider family | deep-dive lens | inherited logical seat rows | input tokens | output tokens | USD | evidence or unknown reason |
 |---|---|---|---|---|---|---|---|---|
-| {n} | {seat/k} | {family} | {lenses} | {seat id} | {count} | {count} | {cost} | {billing/runtime evidence} |
+| {n} | {seat/k} | {family} | {lens} | {seat id} | {count} | {count} | {cost} | {billing/runtime evidence} |
 
-| round | valid families and report counts | largest family share | required lens owners/families | missing families/lenses | rotation or reason impossible | cold-read divergence |
+| round | valid families and report counts | largest family share | deep-dive owners/families by lens | missing families | rotation or reason impossible | cold-read divergence |
 |---|---|---|---|---|---|---|
-| {n} | {family: count} | {count/valid total} | {lens: owners and families} | {missing or none} | {assignments and constraints} | {anchors or none} |
+| {n} | {family: count} | {count/valid total} | {lens: owners and families, or open read only} | {missing or none} | {assignments and constraints} | {anchors or none} |
 
 ## Research and spend
 
@@ -48,17 +48,23 @@ Totals: {seat tokens/USD and research tokens/USD separately, unknowns with reaso
 
 ## Rounds
 
-| round | first counted spawn | last report | next version written | wall (spawn to next version) | merge (last report to next version) | valid counted reports | accepted must / should / nice | rejected count | value density (accepted must+should / wall minutes) | outcome / basis | timing evidence |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| {n} | {timestamp} | {timestamp} | {timestamp} | {duration} | {duration} | {count} | {unique newly applied counts} | {count} | {numerator / denominator = value} | {checklist result} | {file and metadata sources} |
+| round | first counted spawn | last report | next version written | wall (spawn to next version) | merge (last report to next version) | valid counted reports | new musts | accepted must / should / nice | rejected count | value density (accepted must+should / wall minutes) | outcome / basis | timing evidence |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| {n} | {timestamp} | {timestamp} | {timestamp} | {duration} | {duration} | {count} | {ids or none; quiet yes/no} | {unique newly applied counts} | {count} | {numerator / denominator = value} | {checklist result} | {file and metadata sources} |
 
 Use original report times, not archive-copy times; when a replacement fails without output, record that deadline separately in its attempt row.
+
+## Check-ins
+
+| after round | why due | question | answer in the person's words | hold key |
+|---|---|---|---|---|
+| {n} | {check-in round or two quiet rounds with an outstanding must} | {question} | {answer or pending} | {key or -} |
 
 ## Terminal delivery
 
 Terminal outcome: {exact checklist label and basis}.
 Counted seats of the selected roster with no valid report: {seat names or none}.
-Family/lens coverage: {complete or missing with reasons}; research/claim-check limitations: {anchors or none}.
+Family coverage: {complete or missing with reasons}; lenses never deep-dived by each family: {list or none}; research/claim-check limitations: {anchors or none}.
 Final version: {path and sha256}; last reviewed version: {path and sha256}.
 Post-review deltas for captain approval: {finding ids and applied anchors or none}.
 Rejected findings and reasons: {ids and reasons or findings-table anchors}.

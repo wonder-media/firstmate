@@ -126,7 +126,6 @@ for name, pack in roster.get("packs", {}).items():
         continue
     directory = root / pack["role_directory"]
     pack_seats = pack["seats"]
-    owners = {}
     for seat in pack["default_roster"]:
         if seat not in pack_seats:
             problems.append("pack %s has unknown seat %s" % (name, seat))
@@ -134,16 +133,9 @@ for name, pack in roster.get("packs", {}).items():
         definition = pack_seats[seat]
         if not definition.get("rule"):
             problems.append("pack %s seat %s has no dispatch rule" % (name, seat))
-        for lens in definition["lenses"]:
-            if not (directory / (lens + ".md")).is_file():
-                problems.append("pack %s missing lens template %s" % (name, lens))
-            owners.setdefault(lens, []).append(seat)
     for lens in pack["required_lenses"]:
-        if lens not in owners:
-            problems.append("pack %s has no counted owner for %s" % (name, lens))
-    for lens in pack["cross_family_lenses"]:
-        if len(owners.get(lens, [])) < 2:
-            problems.append("pack %s cannot spread lens %s across families" % (name, lens))
+        if not (directory / (lens + ".md")).is_file():
+            problems.append("pack %s missing lens template %s" % (name, lens))
     print("pack=%s counted=%s" % (name, ",".join(pack["default_roster"])))
 
 if problems:
@@ -175,7 +167,7 @@ import sys
 from pathlib import Path
 source, destination = map(Path, sys.argv[1:])
 data = json.loads(source.read_text(encoding="utf-8"))
-data["packs"]["deal"]["seats"]["facts"]["lenses"].append("unavailable")
+data["packs"]["deal"]["required_lenses"].append("unavailable")
 destination.write_text(json.dumps(data), encoding="utf-8")
 MUTATE
   run_expect_failure "pack deal missing lens template unavailable" \
