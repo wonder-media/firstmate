@@ -10,11 +10,14 @@ record_hygiene_waiting_rows() {  # <data-dir> <label-prefix> <read-timeout>
     return 0
   }
   printf '%s\n' "$output" | python3 -I -c '
-import datetime, json, re, sys
+import calendar, datetime, json, re, sys
 prefix, today = sys.argv[1], datetime.date.fromisoformat(sys.argv[2])
-WAIT = re.compile(r"\b(?:waits?|waiting|awaits?|awaiting|pending)\b[^.\n]{0,40}\b(?:captain|owner|his|her|their|vault)\b"
+WAIT = re.compile(r"\b(?:waits?|waiting|awaits?|awaiting|pending)\b[^.\n]{0,40}\b(?:captain|owner|his|her|their)\b"
                   r"|\bcaptain[- ](?:call|decision|word|go|ok)\b|\bdecision for (?:the )?captain\b", re.I)
-NAMED = re.compile(r"\b(?:[Ww]aits?|[Ww]aiting|[Aa]waits?|[Aa]waiting) (?:(?:on|for) )?[A-Z][a-z]+\b")
+NAMED = re.compile(r"\b(?:[Ww]aits?|[Ww]aiting|[Aa]waits?|[Aa]waiting) (?:(?:on|for) )?"
+                   r"(?!(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Vault|Slack|Gitlab|Jira|Github|"
+                   r"January|February|March|April|May|June|July|August|September|October|November|December)\b)"
+                   r"[A-Z][a-z]+ (?:before\b|to (?:approve|answer|reply|confirm|review|decide)\b)")
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 DATE = r"(?:(\d{4}-\d\d-\d\d)|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2})(?:,?\s+(\d{4}))?)\b"
 PROMISE = re.compile(r"\b(?:(?:ETA|promised|due|deadline)\b[^.\n]{0,30}?"
@@ -28,7 +31,9 @@ def promised(m):
         month, day = MONTHS.index(m[2].lower()) + 1, int(m[3])
         if m[4]:
             return datetime.date(int(m[4]), month, day)
-        return min((datetime.date(today.year + n, month, day) for n in (-1, 0, 1)),
+        return min((datetime.date(year, month, day)
+                    for year in range(today.year - 1, today.year + 2)
+                    if day <= calendar.monthrange(year, month)[1]),
                    key=lambda d: abs((d - today).days))
     except ValueError:
         return today

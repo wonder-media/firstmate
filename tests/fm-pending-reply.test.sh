@@ -151,6 +151,7 @@ test_result_verbs_and_acknowledged_restatement() {
   for verb in done blocked needs-decision failed resolved; do
     corr=$(fm_pending_reply_create "$home" "$state" mate "audit")
     fm_pending_reply_mark_delivered "$state" "$corr"
+    printf 'corr=%s %s [key=choice]: ask\n' "$corr" "$verb" >> "$state/mate.status"
     printf 'note [corr=%s]: received\nunknown corr=%s: waiting\n' "$corr" "$corr" >> "$state/mate.status"
     fm_pending_reply_tick "$state"
     [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "a non-result closed the request"
@@ -1013,6 +1014,15 @@ test_delivery_confirmation_fallback_reconciles() {
     escalations=$(grep -Fc "blocked [key=pending-reply-$prepared_corr]" "$state/hibit.status")
     [ "$escalations" = 1 ] \
       || fail "delivery-unknown escalation should publish once, got $escalations"
+    printf 'working [corr=%s]: received\n' "$prepared_corr" >> "$state/hibit.status"
+    fm_pending_reply_tick "$state"
+    [ "$(phase_of "$state" "$prepared_corr")" = acknowledged ] || fail "late acknowledgement lost"
+    [ "$(fm_pending_reply_get "$prepared_rec" delivered_epoch)" = 5760 ] || fail "delivery evidence lost"
+    if fm_pending_reply_corr_reusable "$state" "$prepared_corr" hibit; then
+      fail "received request remained eligible for resend"
+    fi
+    fm_pending_reply_confirm_delivery "$state" "$prepared_corr" || fail "sender confirmation failed"
+    [ "$(phase_of "$state" "$prepared_corr")" = acknowledged ] || fail "confirmation reset acknowledgement"
     printf 'done [corr=%s]: late report proves delivery\n' "$prepared_corr" >> "$state/hibit.status"
     fm_pending_reply_tick "$state" || fail "watcher should accept a late delivery report"
     [ "$(phase_of "$state" "$prepared_corr")" = resolved ] \

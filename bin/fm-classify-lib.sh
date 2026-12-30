@@ -754,7 +754,7 @@ _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else un
   local __fm_rs_rest=$1 __fm_rs_word __fm_rs_led='' __fm_rs_head __fm_rs_slug
   printf -v "$2" '%s' "$1"
   case "$1" in
-    corr=*|[0-9]*|\[*|'needs-decision key='*|'blocked key='*) ;;
+    [0-9]*|\[*|'needs-decision key='*|'blocked key='*) ;;
     *) return 0 ;;
   esac
   while :; do
@@ -765,7 +765,7 @@ _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else un
       [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
       '[fm-from-'*']'|'[corr='*']') ;;
       *)
-        [ -n "$__fm_rs_led" ] || [ "${3-}" = reply ] || break
+        [ -n "$__fm_rs_led" ] || break
         _fm_classify_is_corr_token "$__fm_rs_word" || break
         ;;
     esac

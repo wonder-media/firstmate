@@ -2889,6 +2889,10 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
   home=$(make_home waiting-main)
   mate=$(make_home waiting-owner)
   fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate" window=x
+  tasks_in "$home" add system-wait "Waiting on GitHub checks" >/dev/null
+  tasks_in "$mate" add calendar-wait "Awaiting Monday deployment" >/dev/null
+  tasks_in "$mate" add vault-wait "Waiting on vault" >/dev/null
+  tasks_in "$home" add leap-day "Export due Feb 29" >/dev/null
   tasks_in "$home" add wait-person "Sample item, waiting on the captain" >/dev/null
   tasks_in "$home" add wait-name "Sample notice" >/dev/null
   printf 'Status: awaiting Dana before the send.\n' > "$home/body.txt"
@@ -2912,12 +2916,13 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
       . "$ROOT/bin/$lib.sh"
     done
     record_hygiene_report
+    FM_RECORD_HYGIENE_TODAY=2028-03-01 record_hygiene_waiting_rows "$DATA" leap/ 10 | grep -F "leap/leap-day"
   )
   for row in 'wait-person (waits on someone)' 'wait-name (waits on someone)' \
-    'mate/past-year (promised 2026-01-09)' 'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
+    'leap/leap-day (promised 2028-02-29)' 'mate/past-year (promised 2026-01-09)' 'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
     assert_contains "$out" "RECORD_HYGIENE: open, not held: $row" "a waiting row was not listed: $row"
   done
-  for row in old-ack future-year future-promise plain-row held-row; do
+  for row in system-wait calendar-wait vault-wait old-ack future-year future-promise plain-row held-row; do
     assert_not_contains "$out" "$row" "a row that is not waiting was listed: $row"
   done
   pass "the record review lists open, unheld rows waiting on a person or past a promised date"

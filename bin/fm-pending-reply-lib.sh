@@ -439,7 +439,7 @@ fm_pending_reply_mark_delivered() {  # <state-dir> <corr_id> [confirmed-epoch]
   [ -f "$rec" ] || return 1
   phase=$(fm_pending_reply_get "$rec" phase)
   case "$phase" in
-    awaiting_report|delivery_unknown|recovery_sending|recovery_sent|escalated|resolved) ;;
+    awaiting_report|delivery_unknown|recovery_sending|recovery_sent|escalated|acknowledged|resolved) ;;
     *) return 1 ;;
   esac
   delivered=$(fm_pending_reply_get "$rec" delivered_epoch)
@@ -824,7 +824,7 @@ _fm_pending_reply_try_resolve_locked() {  # <state-dir> <corr_id> [status-file-o
     [ -n "$status_override" ] || [ "$unconfirmed" = 1 ] ||
       fm_pending_reply_set "$rec" parent_status_scan_signature "$signature" || return 1
     case "$phase" in
-      awaiting_report|delivery_unknown|recovery_sending|recovery_sent|recovery_failed|recovery_unknown) ;;
+      awaiting_report|delivery_unknown|recovery_sending|recovery_sent|recovery_failed|recovery_unknown|escalated) ;;
       *) return 1 ;;
     esac
     if [ -z "$delivered" ]; then
