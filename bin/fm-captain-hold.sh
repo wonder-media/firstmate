@@ -2290,14 +2290,14 @@ EOF
 # there while the durable record still says the captain owes an answer and
 # keeps resurfacing it. The defect was never the separation; it was the silence.
 #
-# `diverged` is a read-only report of that contradiction and nothing else. It
+# `diverged` is a read-only report of that contradiction and missing mate copies. It
 # closes NOTHING. A captain call closed wrongly disappears without review, which
 # is strictly worse than the noise this prints, so reconciling a divergence stays
 # a human-owned act - and it runs in either direction: record what the captain
 # actually said with `answer`, or re-open the status decision when that
 # resolution was not the captain's word.
 #
-# What it flags, and only this: a task that is still open and still carries the
+# Within this home it flags a task that is still open and still carries the
 # captain-hold annotations, whose key was closed on the status side by the
 # RESOLVE verb. The other closing verb is not a divergence: a `captain-held`
 # close is the VERIFIED transfer to that very task, written by command_complete
@@ -2313,10 +2313,10 @@ EOF
 # of fact can prove its first reading wrong - so the report says only that the
 # two records disagree and names both reconciliation directions above.
 #
-# Cost stays flat on a healthy home: one `tasks-axi list`, one key scan per
+# For this home's tasks: one `tasks-axi list`, one key scan per
 # status log, and the precise per-key fold only for a key that already names a
 # still-open task. If tasks-axi is unavailable or its listing cannot be parsed,
-# the guard cannot read the structured record and prints nothing.
+# the guard skips that backlog.
 #
 # A second mate's captain call also has a copy here: the
 # `captain-hold-<task>-<n>` decision its home published on this parent's status
@@ -2324,8 +2324,8 @@ EOF
 # gone from this home's open list, so command_diverged_mates reports it too,
 # reading that backlog read-only.
 #
-# Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, in
-# status-log then key order; nothing when the two records agree.
+# Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, with
+# '-' for a missing mate copy without a resolved key.
 
 captain_held_rows() {  # <data-dir>
   fm_backlog_row_list "$1" --fields hold_kind,body --limit 10000 2>/dev/null |
@@ -2417,7 +2417,7 @@ list_has_line() {  # <newline-separated-list> <value>
 command_diverged() {
   local ids resolve f origin tokens id keys key show title
   [ "$#" -eq 0 ] || { usage >&2; exit 2; }
-  # Both records must belong to the SAME home or the comparison is meaningless:
+  # Mate registrations and local comparisons require this home's state:
   # tasks-axi reads $FM_HOME's backlog, so a state dir pointed somewhere else
   # would report one home's status logs against another home's tasks. Every
   # production caller pairs the two; a mismatch stays silent rather than

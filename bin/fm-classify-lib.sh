@@ -745,9 +745,9 @@ _fm_classify_is_corr_token() {  # <word>
 # mates write a line led by a timestamp (ISO-8601 or epoch seconds), by a
 # "[fm-from-<mate>]" or "[corr=...]" tag (with any correlation tokens after it),
 # or with an unbracketed "key=<slug>" right after the verb. This is the one
-# place those are rewritten to the canonical line, and only for needs-decision
-# and blocked: a shaped line can open a question but never
-# close one, so resolved, captain-held, done, and failed stay strict. A line led
+# place those are rewritten. The decision fold normalizes only needs-decision
+# and blocked so a prefixed line cannot close a question. Reply mode also
+# strips prefixes from other verbs to classify pending requests. A line led
 # by a bare correlation token, or by the "[fm-from-firstmate]" request marker
 # (a quoted request), is left as it is.
 _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else unchanged

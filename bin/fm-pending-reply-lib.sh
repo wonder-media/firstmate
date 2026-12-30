@@ -5,7 +5,7 @@
 # to a secondmate, this library records a durable parent-owned pending-reply
 # expectation BEFORE delivery, embeds a privacy-safe correlation id in the
 # outbound message, and later resolves that expectation only from a correlated
-# line in the asked task's own parent status log, or a document it points to -
+# result line in the asked task's parent status log, optionally pointing to a document -
 # never from transport success, chat content, unrelated status activity, or
 # another task's line that echoes or quotes the token.
 #
@@ -34,7 +34,7 @@
 #   parent_home=            absolute parent FM_HOME
 #   parent_status=          absolute path of parent state/<task_id>.status
 #   parent_status_scan_signature=
-#   request_summary=        short sanitized summary (no secrets by design)
+#   request_summary=        short display summary, not a redaction
 #   request_body=           the whole request on one line, "\\" and "\n" escaped;
 #                           read it with fm_pending_reply_request_text
 #   created_epoch=          when the expectation was created
@@ -638,7 +638,7 @@ fm_pending_reply_discard_undelivered() {  # <state-dir> <corr_id>
   rm -f "$rec"
 }
 
-# 0 if a status line is a correlated acknowledgement for <corr_id>.
+# 0 if a status line is a candidate for <corr_id>. Check for an acknowledgement separately.
 # Accepts short status replies and status lines that point at a document.
 # Unrelated verbs without the token never match. Stale/wrong corr never match.
 # The parent's own pending-reply-missed escalation line must not self-resolve:

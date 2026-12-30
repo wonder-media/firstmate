@@ -472,21 +472,21 @@ The fold went quiet, the durable record kept saying the captain owed an answer, 
 `bin/fm-captain-hold.sh diverged` is the read-only report of that state.
 `bin/fm-wake-drain.sh` prints it as a bounded `RECORD DIVERGENCE` section beside OPEN DECISIONS on every drain.
 
-It flags exactly one condition, where all of these hold:
+For this home's own tasks, all three conditions must hold:
 
 - The task is still open.
 - The task still carries the captain-hold annotations.
 - The task's key was closed on the status side by the resolve verb, resolved through the collapsed identity (the key is the task id) or the legacy derived one.
 
-It also lists local second mates’ captain holds without an open main copy, including missing status logs. A dash in the key column means there is no resolved key to show. Run `bin/fm-captain-hold.sh diverged` for the full list and reconcile in the owning home. Main refuses to close a numbered copy while the owner still holds it or cannot be checked.
-That backlog is read, never written, and only a local mate's can be read.
+For each local secondmate, the report compares the held task's current occurrence with the matching numbered decision in main. An older open copy cannot cover a new occurrence.
+See the [captain-hold skill](../.agents/skills/captain-hold-lifecycle/SKILL.md) for interpreting the key column and reconciling a missing copy.
 
 It closes nothing, ever.
 A captain call closed wrongly leaves review entirely, so both reconciliation directions stay human-owned, and the printed hint names both.
 
 ### States that are not divergence
 
-Three states are deliberately not divergence:
+For this home's own tasks, three states are deliberately excluded:
 
 - A `captain-held [key=...]` close is the verified transfer `complete` writes, so the structured row staying open behind it is correct.
   `bin/fm-classify-lib.sh`'s `status_key_closing_verb` is what keeps the two closing verbs distinguishable.
@@ -496,10 +496,11 @@ Three states are deliberately not divergence:
 
 ### Cost and scope
 
-Cost stays flat: one `tasks-axi list`, one key scan per status log, and the precise per-key fold only for a key that already names a still-open task.
+Each local secondmate adds a read-only backlog listing and a scan of its parent status log.
+The current home's backlog check uses one `tasks-axi list`, one key scan per status log, and the precise per-key fold only for a key that already names a still-open task.
 The comparison is refused unless the status directory is the active home's own.
 Because tasks-axi reads that home's backlog, a mismatch would report one home's logs against another's tasks.
-If tasks-axi is unavailable or its listing cannot be parsed, the guard cannot read the structured record and prints nothing.
+Without tasks-axi the report is silent. An unreadable listing yields no findings for that backlog.
 
 ## Compatibility with pre-collapse installs
 
