@@ -2880,9 +2880,9 @@ This section owns the roster schema; the example supplies the concrete default v
 | `advisory.command_template` | Pinned direct CLI print command; `{prompt}` is one literal argument containing the self-contained prompt, never executable shell interpolation |
 | `advisory.rounds` | Round numbers that include the extra advisory seat; unlisted rounds run without it |
 | `advisory.word_cap` | Advisory response limit, bounded by the common review cap |
-| `caps.max_rounds` | Check-in round, an integer from 1 through 6, default 6; not a round cap. The review pauses to ask at each multiple of it, and `--max-rounds` may lower it for one run |
-| `caps.review_words` | Common counted single-plan word limit including the deep dive, default and maximum 3000. Lower limits such as 2000 remain valid |
-| `caps.review_words` | Counted report limit for a single software plan, covering the open read and the deep dive |
+| `advisory.note` | Optional operator note for the uncounted advisory cold read |
+| `caps.minimum_counted_reports` | Minimum valid counted reports required per round, at least three |
+| `caps.review_words` | Common single-plan limit for the open read and deep dive together, default and maximum 3000 words. Lower limits such as 2000 remain valid |
 | `caps.seat_deadline_minutes`, `caps.no_status_check_minutes` | Per-attempt deadline and the early quiet-seat check |
 | `caps.replacements_per_seat_per_round` | Shared replacement allowance across all invalidity causes |
 | `caps.minimum_provider_families` | Minimum distinct provider families among valid counted reports, at least 3 |
