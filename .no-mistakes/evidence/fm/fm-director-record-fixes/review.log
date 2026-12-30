@@ -1,0 +1,46 @@
+ok: added route -> Queued
+task:
+  id: route
+  title: Approve data export
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: task
+  repo: "-"
+  priority: "-"
+  created: 2026-12-30
+  closed: "-"
+  deps: none
+  links: none
+  body: ""
+help[2]:
+  - Run `tasks-axi start route` to move it to in flight
+  - Run `tasks-axi block route --by <other>` to record a dependency
+route
+needs-decision [key=captain-hold-route-1]: choose scope
+resolved [key=captain-hold-route-1]: duplicate
+route	mate	captain-hold-route-1	Approve data export
+RECORD DIVERGENCE (still held in the backlog without an open decision - nothing was closed automatically):
+route [key=captain-hold-route-1] reads resolved in mate's status log but is still held for the captain: Approve data export
+RECORD DIVERGENCE: reconcile each one - record the captain's own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain's word. A second mate's task is answered or re-raised in that mate's own home.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  repair missing watcher supervision with a foreground checkpoint: bin/fm-watch-checkpoint.sh --seconds 300.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+resolved [key=captain-hold-route-1]: duplicate veto=3
+resolved [key=captain-hold-absent-1]: duplicate veto=3
+resolved [key=captain-hold-route-1]: duplicate veto=3
+released: route
+resolved [key=captain-hold-route-1] [at=1798620824]: duplicate
+resolved [key=captain-hold-route-1] [at=1798620824]: duplicate
+route
+Stale open copy
+route	mate	-	Approve data export
+Current open copy, divergence empty

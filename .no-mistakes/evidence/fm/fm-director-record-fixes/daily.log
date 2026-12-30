@@ -1,0 +1,11 @@
+{run-worktree}/.recordlab/daily-data/main person Waiting for Dana to approve shipment
+{run-worktree}/.recordlab/daily-data/owner late Delivery promised for 2026-12-20
+{run-worktree}/.recordlab/daily-data/owner future Delivery due 2027-04-01
+{run-worktree}/.recordlab/daily-data/owner held Waiting on the captain
+held
+{run-worktree}/.recordlab/daily-data/owner settled Dispatch goods
+settled
+released: settled
+{run-worktree}/.recordlab/daily-data/main closed Waiting on owner
+RECORD_HYGIENE: open, not held: person (waits on someone)
+RECORD_HYGIENE: open, not held: mate/late (promised 2026-12-20)

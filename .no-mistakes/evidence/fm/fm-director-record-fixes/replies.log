@@ -1,0 +1,39 @@
+Review all export fields, including 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009
+Return the final café count and scope.
+working [corr=c1f3a4a569ccad32]: received
+delivered_epoch=5750
+phase=acknowledged
+needs-decision [corr=c1f3a4a569ccad32] [key=client/approval]: ask
+delivered_epoch=5750
+phase=acknowledged
+blocked [corr=c1f3a4a569ccad32]
+delivered_epoch=5750
+phase=acknowledged
+corr=c1f3a4a569ccad32 needs-decision [key=choice]: ask
+delivered_epoch=5750
+phase=acknowledged
+[fm-from-mate] paused [corr=c1f3a4a569ccad32]: waiting
+delivered_epoch=5750
+phase=acknowledged
+done [corr=c1f3a4a569ccad32]: 12 rows
+delivered_epoch=5750
+phase=resolved
+2026-12-15T21:04:11Z [fm-from-mate] corr=90b6ecf54778ccec needs-decision [key=scope]: approve?
+delivered_epoch=5750
+phase=resolved
+[corr=b5f9d4ce3f693d56] blocked key=route: missing approval
+delivered_epoch=5750
+phase=resolved
+Open decisions
+scope	needs-decision	approve?
+route	blocked	missing approvaldelivered_epoch=
+phase=escalated
+working [corr=8ddc12b4a8f64efe]: late receipt
+delivered_epoch=5760
+phase=acknowledged
+Resend refused
+delivered_epoch=5760
+phase=acknowledged
+done [corr=8ddc12b4a8f64efe]: export complete
+delivered_epoch=5760
+phase=resolved
