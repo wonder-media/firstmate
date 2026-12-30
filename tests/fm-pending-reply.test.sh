@@ -148,7 +148,7 @@ test_result_verbs_and_acknowledged_restatement() {
   mate=$(bind_local_mate "$home" mate)
   export FM_PENDING_REPLY_NOW=11000
   fm_write_secondmate_meta "$state/mate.meta" "$mate"
-  for verb in done blocked needs-decision failed resolved; do
+  for verb in "done" blocked needs-decision failed resolved; do
     corr=$(fm_pending_reply_create "$home" "$state" mate "audit")
     fm_pending_reply_mark_delivered "$state" "$corr"
     printf 'needs-decision [corr=%s] [key=client/approval]: approve?\nblocked [corr=%s]\n' \
@@ -181,6 +181,7 @@ test_acknowledgement_keeps_the_whole_ask_open_until_a_result() {
   printf 'working [corr=%s]: received, on it\n' "$corr" > "$status"
   (
     eval "_orig_$(declare -f fm_pending_reply_set)"
+    # shellcheck disable=SC2329 # Called indirectly by fm_pending_reply_try_resolve.
     fm_pending_reply_set() {
       [ "$2" != phase ] || [ "$3" != acknowledged ] || return 1
       _orig_fm_pending_reply_set "$@"

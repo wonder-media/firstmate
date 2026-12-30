@@ -3390,17 +3390,18 @@ fm_wake_status_mark_current() {  # <state> <status-file>
 }
 
 fm_mate_hold_can_close() (
-  local meta=${1%.status}.meta key=$2 home id rc=0
+  local meta=${1%.status}.meta key=$2 mate_home id rc=0
   case "$key" in captain-hold-?*-[0-9]*) ;; *) return 0 ;; esac
   case "${key##*-}" in *[!0-9]*) return 0 ;; esac
   [ -f "$meta" ] && [ -r "$meta" ] && [ ! -L "$meta" ] || return 1
+  # shellcheck source=/dev/null
   . "$FM_WAKE_LIB_DIR/fm-backend.sh" || return 1
   case "$(fm_meta_get "$meta" kind)" in secondmate) ;; "") return 1 ;; *) return 0 ;; esac
   [ -z "$(fm_meta_get "$meta" remote_host)" ] || return 1
-  home=$(fm_meta_get "$meta" home)
-  [ -n "$home" ] && [ -d "$home/data" ] || return 1
+  mate_home=$(fm_meta_get "$meta" home)
+  [ -n "$mate_home" ] && [ -d "$mate_home/data" ] || return 1
   id=${key#captain-hold-}
-  FM_HOME="$home" FM_DATA_OVERRIDE='' FM_STATE_OVERRIDE='' FM_CONFIG_OVERRIDE='' \
+  FM_HOME="$mate_home" FM_DATA_OVERRIDE='' FM_STATE_OVERRIDE='' FM_CONFIG_OVERRIDE='' \
     "$FM_WAKE_LIB_DIR/fm-captain-hold.sh" open "${id%-*}" --distinguish-absent || rc=$?
   [ "$rc" -eq 1 ]
 )

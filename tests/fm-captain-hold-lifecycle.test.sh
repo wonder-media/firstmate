@@ -2907,6 +2907,7 @@ EOF
   [ -z "$out" ] || fail "an open copy was reported as hidden: $out"
 
   (
+    # shellcheck source=/dev/null
     . "$ROOT/bin/fm-wake-lib.sh"
     export FM_HOME="$home"
     local log="$home/state/mate.status" close="resolved [key=captain-hold-$id-1]: cleanup"
@@ -2970,7 +2971,8 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
   tasks_in "$mate" add mate-wait "Sample job, waiting on captain" >/dev/null
   out=$(
     export PATH="$home/fakebin:$PATH" REAL_TASKS_AXI="$TASKS_AXI_BIN"
-    export STATE="$home/state" DATA="$home/data" SCRIPT_DIR="$ROOT/bin" FM_HOME="$home"
+    STATE="$home/state" DATA="$home/data" SCRIPT_DIR="$ROOT/bin" FM_HOME="$home"
+    export STATE DATA SCRIPT_DIR FM_HOME
     export FM_RECORD_HYGIENE_TODAY=2026-12-29
     for lib in fm-classify-lib fm-backend fm-tasks-axi-lib fm-backlog-transition-lib fm-timeout-lib fm-record-hygiene-lib; do
       # shellcheck source=/dev/null
