@@ -1,0 +1,191 @@
+1 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged a task\n"}  
+queue 1798606788	1	signal	mate.status	signal: mate.status 
+Pi offer true rows 1 
+CLI offer eligible=1 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+2 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"working: dispatched a worker\r\n"}  
+queue 1798606788	1	signal	mate.status	signal: mate.status 
+Pi offer true rows 1 
+CLI offer eligible=1 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+3 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"note: mentions [key=access]"}  
+queue 1798606788	1	signal	mate.status	signal: mate.status 
+Pi offer true rows 1 
+CLI offer eligible=1 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+4 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"resolved [key=access]\n"}  
+queue 1798606788	1	signal	mate.status	signal: mate.status 
+Pi offer true rows 1 
+CLI offer eligible=1 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+5 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"\ndone: logged\n"}  
+queue 1798606789	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+6 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n\n"}  
+queue 1798606789	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+7 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\r\n \r\n"}  
+queue 1798606789	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+8 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\nnote: recorded"}  
+queue 1798606790	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+9 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\nDetails recorded under [key=other]\n"}  
+queue 1798606790	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+10 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\nblocked [key=access]\n"}  
+queue 1798606790	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+11 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\nfailed corr=deadbeef: worker lost access\n"}  
+queue 1798606791	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+12 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"needs-decision: choose\nresolved: answered\n"}  
+queue 1798606791	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+13 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"blocked: waiting"}  
+queue 1798606791	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+14 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"failed: lost access"}  
+queue 1798606792	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+15 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"needs-decision: choose"}  
+queue 1798606792	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+16 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"captain-held [key=other]: deferred"}  
+queue 1798606792	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+17 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"paused: waiting"}  
+queue 1798606793	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+18 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"unknown: status"}  
+queue 1798606793	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+19 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"note corr=deadbeef: invalid"}  
+queue 1798606793	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+20 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"resolved [key=bad key]"}  
+queue 1798606793	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+21 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"working [key=access]: investigating"}  
+queue 1798606794	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+22 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":""}  
+queue 1798606794	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+23 signal {"history":"needs-decision [key=access] corr=deadbeef: choose\nresolved [key=access] corr=deadbeef: answered\n","span":"working [key=access]: investigating"}  
+queue 1798606794	1	signal	mate.status	signal: mate.status 
+Pi offer true rows 1 
+CLI offer eligible=1 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+24 check {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n"}  
+queue 1798606795	1	signal	mate.status	signal: mate.status
+1798606795	2	signal	crew.status	needs-decision: crew.status
+1798606795	3	check	pr-health	check: pr-health 
+Pi offer false rows 1 
+CLI offer eligible=0 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+25 batch {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n"}  
+queue 1798606795	1	signal	mate.status	signal: mate.status
+1798606795	2	signal	crew.status	needs-decision: crew.status
+1798606795	3	check	pr-health	check: pr-health 
+Pi offer false rows 1 
+CLI offer eligible=0 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+26 cursor {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n"}  
+queue 1798606796	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+27 missing {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n"}  
+queue 1798606796	1	signal	mate.status	signal: mate.status 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+28 stale {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n"}  
+queue 1798606796	1	signal	mate.status	signal: mate.status
+1798606796	2	stale	mate	stale: mate 
+Pi offer false rows 1 
+CLI offer eligible=0 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
+29 crew {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\n"}  
+queue 1798606796	1	signal	crew.status	signal: crew.status 
+Pi offer true rows 1 
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=crew unscoped=0 
+
+30 end {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":""}  
+queue 1798606797	1	signal	mate.turn-ended	signal: mate.turn-ended 
+Pi offer false rows  
+CLI offer eligible=0 status=unsafe corrupted=0 rows= tasks= unscoped=0 
+CLI scope status=unsafe corrupted=0 rows= tasks= unscoped=0 
+
+31 away {"history":"needs-decision [key=access] corr=deadbeef: choose\n","span":"done: logged\nfailed: access\n"}  
+queue 1798606797	1	signal	mate.status	signal: mate.status 
+Pi offer true rows 1 
+CLI offer eligible=1 status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+CLI scope status=safe corrupted=0 rows=1 tasks=mate unscoped=0 
+
