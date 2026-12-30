@@ -105,14 +105,22 @@ if "ux" in counted or sys.argv[4] == "captain-facing":
 for lens in lenses:
     if not (roles / (lens + ".md")).is_file():
         problems.append("software missing lens template %s" % lens)
-if len(counted) < floor:
-    problems.append("default roster has %d counted seats, below the floor of %d" % (len(counted), floor))
+if type(floor) is not int or floor < 3:
+    sys.exit("minimum_counted_reports must be an integer of at least three")
+
+def check_floor(name, selected):
+    size = len(set(selected) - {"advisory"})
+    if size < floor:
+        problems.append("%s has %d distinct counted seats, below the floor of %d" % (name, size, floor))
+
+check_floor("software", counted)
 
 # Resolve pack lens references as the manual council procedure consumes them.
 for name, pack in roster.get("packs", {}).items():
     if name == "software":
         continue
     directory = root / pack["role_directory"]
+    check_floor(name, pack["default_roster"])
     pack_seats = pack["seats"]
     for seat in pack["default_roster"]:
         if seat not in pack_seats:
@@ -135,7 +143,7 @@ PY
 }
 
 test_council_roster_resolves_to_dispatchable_seats() {
-  local resolved unknown missing_lens
+  local resolved unknown missing_lens strict="$TMP_ROOT/strict.json"
   resolved=$(resolve_council_roster "$ROOT/bin/council/council.example.json") \
     || fail "the example council roster does not resolve to dispatchable seats"
   assert_contains "$resolved" "pack=deal counted=governance,risk,facts,operations" \
@@ -158,18 +166,27 @@ MUTATE
 
   local roles="$TMP_ROOT/software" reduced="$TMP_ROOT/reduced.json" ux="$TMP_ROOT/ux.json"
   mkdir -p "$roles"
-  python3 - "$ROOT/bin/council/council.example.json" "$reduced" "$ux" <<'MUTATE'
+  python3 - "$ROOT/bin/council/council.example.json" "$reduced" "$ux" "$strict" <<'MUTATE'
 import json
 import sys
 from pathlib import Path
 
-source, reduced, ux = map(Path, sys.argv[1:])
+source, reduced, ux, strict = map(Path, sys.argv[1:])
 data = json.loads(source.read_text())
 data["default_roster"] = ["architect", "empiricist", "economist"]
 reduced.write_text(json.dumps(data))
 data["default_roster"].append("ux")
 ux.write_text(json.dumps(data))
+data["caps"]["minimum_counted_reports"] = 4
+for pack in [data, data["packs"]["deal"], data["packs"]["marketing"]]:
+    seats = pack["default_roster"]
+    seats[-1] = seats[0]
+strict.write_text(json.dumps(data))
 MUTATE
+  local pack
+  for pack in software deal marketing; do
+    run_expect_failure "$pack has 3 distinct counted seats, below the floor of 4" resolve_council_roster "$strict"
+  done
   cp "$ROOT"/bin/council/roles/{architect,empiricist,economist}.md "$roles/"
   run_expect_failure "software missing lens template security" resolve_council_roster "$reduced" "$roles"
   cp "$ROOT/bin/council/roles/security.md" "$roles/"

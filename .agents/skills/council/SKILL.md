@@ -39,7 +39,7 @@ Resolve selection at every intake through the normal captain override, matching 
 Load [harness-adapters](../harness-adapters/SKILL.md) before dispatch; for a matched profile array load [quota-array-dispatch](../quota-array-dispatch/SKILL.md) and consult current `quota-axi` output.
 Pass the resolved concrete profile through the ordinary spawn path; never use an unverified harness for a counted seat.
 Missing or malformed roster/rule configuration is reported for correction, not silently replaced with guessed models.
-`--seats` selects a comma-separated roster from the selected pack (software: architect, empiricist, economist, security, ux), plus advisory; retain at least three distinct counted seats.
+`--seats` selects a comma-separated roster from the selected pack (software: architect, empiricist, economist, security, ux), plus advisory. Both default and explicit rosters must include at least `caps.minimum_counted_reports` distinct counted seats (minimum three).
 There is no default round cap. Ignore legacy roster `caps.max_rounds`. If review would continue, pause after round 6 and every six rounds thereafter.
 `--max-rounds N` sets an earlier hard stop for this run only (integer 1 through 5).
 Select one counted report word cap at intake under the domain procedure. It covers the open read and deep dive together, including evidence citations, across all lenses and replacements.
@@ -109,7 +109,7 @@ A new id may be must anywhere in the reviewed version, in any round, when it cit
 Dispatch the seats in parallel and record each attempt's spawn time and selected attempt deadline (15 minutes for a single software plan).
 At minute 5, check a seat that has no status line using ordinary current-state supervision; a quiet seat is not by itself proof of failure.
 Use [bin/fm-send.sh](../../../bin/fm-send.sh) for necessary steering under its normal home and identity contract, preserving blindness.
-A seat that misses its deadline, returns a malformed report, or sees another seat's findings is invalid and is replaced once against the same frozen input, recalculating eligibility and assignment for the replacement under the domain procedure, with the same selected attempt deadline in a fresh isolated copy.
+A seat that misses its deadline, returns a malformed report, or sees another seat's findings is invalid and is replaced once against the same frozen input, recalculating eligibility and rotation across the roster for replacements under the domain procedure, with the same selected attempt deadline in a fresh isolated copy.
 One replacement total per seat per round covers all invalidity causes; it does not add a round.
 Validate report sections, open-read coverage of the actual family’s eligible pool, the assigned eligible deep dive, citations, selected word cap and admissibility before counting a report. Reject prohibited counterparty work or a missing required brief audit.
 Record failures and replacement links even when no report exists.
@@ -147,7 +147,7 @@ Reconcile conflicting repository observations against the logged seat commits an
 
 Evaluate in this order after completing the inventory and merge:
 
-1. **incomplete** if fewer than three valid counted reports this round after the one replacement, or the domain procedure's family or mandatory brief audit coverage fails.
+1. **incomplete** if fewer than `caps.minimum_counted_reports` distinct counted seats have valid reports this round after replacements, or the domain procedure's family or mandatory brief audit coverage fails.
    Deliver the inventory anyway, even at a check-in round and even if no must is outstanding.
 2. **Stop after two consecutive quiet rounds.** Deliver **unresolved** if any must is outstanding or any finding lacks a disposition. List unresolved items by id, including contested musts with both positions.
    Otherwise deliver **converged-with-applied-deltas** if this round applied a must, or **converged** for editorial edits, should/nice applications or no changes.
@@ -211,7 +211,7 @@ The prompt contains everything the seat needs and explicitly states no tools and
 Embed the plan and any allowed change set and own prior rows; filesystem paths are not usable advisory inputs.
 Use the existing [process-event-sources](../process-event-sources/SKILL.md) procedure for a durable background completion wake.
 Validate the rubric's sections and limits before archiving, and label the attempt advisory in the log.
-Advisory reports never count toward the three valid counted seats.
+Advisory reports never count toward the configured report minimum.
 Never forward their findings to counted seats; an advisory-only must is recorded as original must / effective should unless an independent counted finding covers the same point.
 Keep the same finding identity when independently corroborated and preserve each source's original tag rather than promoting an advisory label.
 These operating restrictions do not claim an operating-system sandbox or a verified fleet harness.

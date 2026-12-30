@@ -56,12 +56,11 @@ The lens pool for deal and marketing is that pack's `required_lenses`.
 Before each assignment, including replacements, derive each seat’s eligible pool from its resolved family and the document exclusions below.
 Every counted seat reads the whole input against all eligible checklists and deep-dives exactly one eligible lens. Scope counterparty instructions to eligible documents only and omit the checklist entirely when none qualify.
 No seat is typecast to a lens, and a report never counts per lens.
-For a new or changed research brief, first reserve one counted deep dive for verification (software empiricist, deal fact-check, marketing measurement). Respect rotation and prefer the matching seat in round 1 when present.
-Fill remaining round-1 assignments by matching software seat names or taking pack lenses in listed order, skipping excluded and already assigned lenses while distinct assignments are possible.
-In each later round, give every seat a different lens from its previous one, preferring a lens its actual provider family has not yet deep-dived, then the lens with the fewest deep dives overall.
-Use distinct lenses whenever eligibility permits. Keep the verify assignment on a replacement for a required verifier.
-The aim is that over successive rounds every provider family deep-dives every lens.
-After replacements, require a valid counted verify report documenting the primary-source sample for each new or changed brief. Missing audit coverage makes the round incomplete even with three other valid reports.
+Plan the whole roster together. Change each seat’s lens every round and reserve a counted verification dive for any new or changed brief (software empiricist, deal fact-check, marketing measurement).
+Choose the assignment, including who verifies, that covers the most distinct eligible family–lens pairs missing from prior valid reports. Break ties by spreading dives across distinct lenses, then favoring the least reviewed lenses.
+In round 1 break remaining ties by matching software seat names or following pack lens order.
+For replacements apply the same rule using actual families, keeping unaffected assignments fixed and retaining any required verifier duty.
+After replacements, require a valid counted verify report documenting the primary-source sample for each new or changed brief. Missing audit coverage makes the round incomplete even when the report minimum is met.
 Log each round's seat, family and lens assignments, and any rotation that was impossible with its reason, such as too few rounds, an author exclusion or an unavailable profile.
 An impossible rotation alone does not make a round incomplete.
 No advisory-only lens satisfies counted coverage.
@@ -71,12 +70,12 @@ No advisory-only lens satisfies counted coverage.
 Resolve profiles using the existing dispatch and quota procedure, then check the complete resolved roster before spawning and again on valid reports each round.
 Count actual model provider families, never CLI names: OpenAI, Anthropic, xAI and Google are distinct examples; two models from one provider are one family.
 Record planner model/family and document drafter families, including unknowns with reasons.
-Require at least three distinct counted seats and three provider families, with no family owning more than half of valid counted reports.
+Require at least `caps.minimum_counted_reports` distinct counted seats (minimum three) and at least three provider families, with no family owning more than half of valid counted reports.
 `caps.minimum_provider_families` may require more than three and `caps.max_family_share` may be stricter than 0.5, never weaker.
 A seat may share the planner's family only when the captain explicitly names it for that run; log the authorization without inventing it.
 Exclude counterparty review of a document and its proposed changes from every seat in its author family, including checklist, deep dive and prior-row rechecks. Reject reports that violate this scope.
 Disclose unknown authorship and withhold counterparty work on that document until verified.
-Missing family coverage makes stop-checklist item 1 `incomplete`, even with three reports.
+Missing family coverage makes stop-checklist item 1 `incomplete`, even when the report minimum is met.
 Name missing families and unavailable profiles; do not silently concentrate, substitute a model, or count an advisory report to meet the rule.
 If a full assignment cannot resolve, deliver the available inventory as incomplete or request a concrete roster correction through the normal decision path.
 
