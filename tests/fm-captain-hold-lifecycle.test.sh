@@ -2824,6 +2824,25 @@ test_board_answer_reaches_the_keyed_answer_intake
 test_chat_channel_feeds_the_same_keyed_answer_intake
 test_origin_slug_validation_precedes_path_construction
 test_status_resolution_over_an_open_hold_is_signalled
+test_missed_mate_rehold_stays_visible() {
+  local home mate out
+  home=$(make_home missed-main)
+  mate=$(make_home missed-owner)
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  tasks_in "$mate" add route "Choose, then ship" >/dev/null || fail "create route"
+  run_captain "$mate" hold route --reason "choose" >/dev/null || fail "first hold"
+  printf 'needs-decision [key=captain-hold-route-1]: choose\n' > "$home/state/mate.status"
+  printf 'Take A, then ship.\n' > "$mate/answer"
+  run_captain "$mate" answer route --decision-file "$mate/answer" --release >/dev/null || fail "release route"
+  run_captain "$mate" hold route --reason "choose again" >/dev/null || fail "second hold"
+  out=$(run_captain "$home" diverged)
+  [ "$out" = "route	mate	-	Choose, then ship" ] || fail "old copy hid the new hold: $out"
+  printf 'blocked [key=captain-hold-route-2]: choose again\n' >> "$home/state/mate.status"
+  [ -z "$(run_captain "$home" diverged)" ] || fail "current copy was reported missing"
+  pass "only the current mate hold occurrence restores visibility"
+}
+
+test_missed_mate_rehold_stays_visible
 test_numeric_mate_hold_ids_stay_distinct() {
   local home mate out id
   home=$(make_home numeric-main)
@@ -2833,7 +2852,7 @@ test_numeric_mate_hold_ids_stay_distinct() {
     tasks_in "$mate" add "$id" "Choose route $id" >/dev/null || fail "create $id"
     tasks_in "$mate" hold "$id" --reason "choose" --kind captain >/dev/null || fail "hold $id"
   done
-  printf 'needs-decision [key=captain-hold-001-2]: choose\n' > "$home/state/mate.status"
+  printf 'needs-decision [key=captain-hold-001-1]: choose\n' > "$home/state/mate.status"
   out=$(run_captain "$home" diverged)
   [ "$out" = "1	mate	-	Choose route 1" ] || fail "001 hid the missing copy for 1: $out"
   printf 'resolved [key=captain-hold-1-1]: closed\n' >> "$home/state/mate.status"

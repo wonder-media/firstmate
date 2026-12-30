@@ -565,12 +565,14 @@ recorded_decision_digest() {  # <task-body>
   printf '%s' "$rest"
 }
 
+RESOLUTION_LEADER='^Resolution recorded by fm-(captain|decision)-hold\.$'
+
 # How many resolution records the shown body carries, in either record format.
 resolution_record_count() {  # <task-body>
   local body
   body=$(decode_shown_value "$1") || return 1
   printf '%s\n' "$body" \
-    | grep -Ec '^Resolution recorded by fm-(captain|decision)-hold\.$' || true
+    | grep -Ec "$RESOLUTION_LEADER" || true
 }
 
 # The newest record's `Resolution mode:` value; empty for a record predating it.
@@ -2325,25 +2327,27 @@ EOF
 # Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, in
 # status-log then key order; nothing when the two records agree.
 
-# "<id>\t<title>" for every captain-held, unfinished row of one backlog.
 captain_held_rows() {  # <data-dir>
-  fm_backlog_row_list "$1" --fields hold_kind --limit 10000 2>/dev/null | awk -F, '
-    /^  ([A-Za-z0-9._-]+|"[A-Za-z0-9._-]+"),/ && $NF == "captain" && $2 != "done" {
-      id = $1
-      gsub(/^ +"?|"$/, "", id)
-      title = $0
-      sub(/^[^,]*,[^,]*,[^,]*,[^,]*,/, "", title)
-      sub(/,captain$/, "", title)
-      gsub(/^"|"$/, "", title)
-      gsub(/\\"/, "\"", title)
-      gsub(/\t/, " ", title)
-      print id "\t" title
-    }
-  '
+  fm_backlog_row_list "$1" --fields hold_kind,body --limit 10000 2>/dev/null |
+    perl -MJSON::PP -e '
+      my $leader = shift;
+      my $json = JSON::PP->new->utf8->allow_nonref;
+      while (<STDIN>) {
+        next unless s/^  //;
+        my @fields = /(?:^|,)("(?:[^"\\]|\\.)*"|[^,]*)/g;
+        next unless @fields == 7 && $fields[5] eq "captain" && $fields[1] ne "done";
+        my ($id, $title, $body) = map { /^"/ ? $json->decode($_) : $_ } @fields[0,4,6];
+        my $occurrence = 1;
+        $occurrence++ while $body =~ /$leader/gm;
+        $title =~ tr/\t\r\n/   /;
+        utf8::encode($title) if utf8::is_utf8($title);
+        print "$id\t$occurrence\t$title\n";
+      }
+    ' "$RESOLUTION_LEADER"
 }
 
 command_diverged_mates() {
-  local resolve held f origin home copies rows id title key
+  local resolve held f origin home copies rows id occurrence title key verb
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
   for f in "$STATE"/*.meta; do
@@ -2362,22 +2366,15 @@ command_diverged_mates() {
         _fm_decision_fold_action "$line" "$resolve" "$held" secondmate
         case "$_FM_FOLD_KEY" in captain-hold-?*-[0-9]*) ;; *) continue ;; esac
         printf '%s\t%s\n' "$_FM_FOLD_KEY" "$_FM_FOLD_VERB"
-      done | awk -F'\t' '
-        {
-          n = $1; sub(/.*-/, "", n)
-          if (n !~ /^[0-9]+$/) next
-          id = $1; sub(/-[0-9]+$/, "", id)
-          if (!(id in top) || n + 0 >= top[id]) { top[id] = n + 0; key[id] = $1; verb[id] = $2 }
-        }
-        END { for (id in top) print id "\t" key[id] "\t" verb[id] }
-      ' | LC_ALL=C sort)
+      done)
     rows=$(captain_held_rows "$home/data") || continue
-    while IFS=$'\t' read -r id title; do
+    while IFS=$'\t' read -r id occurrence title; do
       [ -n "$id" ] || continue
-      key=$(printf '%s\n' "$copies" | awk -F'\t' -v id="captain-hold-$id" '$1 == id { print $2, $3; exit }')
-      case "$key" in
-        *" needs-decision"|*" blocked") continue ;;
-        *" $resolve") key=${key% *} ;;
+      key="captain-hold-$id-$occurrence"
+      verb=$(printf '%s\n' "$copies" | awk -F'\t' -v key="$key" '$1 == key { last=$2 } END { print last }')
+      case "$verb" in
+        needs-decision|blocked) continue ;;
+        "$resolve") ;;
         *) key=- ;;
       esac
       printf '%s\t%s\t%s\t%s\n' "$id" "$origin" "$key" "$(sanitize_field "$title")"
