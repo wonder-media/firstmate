@@ -45,6 +45,7 @@ SH
 test_attended_routine_wake_is_handled_on_the_engine_and_stays_off_main() {
   local home first drained
   home=$(make_home attended-routine attended)
+  printf 'kind=secondmate\n' >> "$home/state/demo.meta"
   start_host "$home"
   wait_until 150 watcher_live "$home" || fail "attended: the host never started a watcher cycle: $(cat "$home/host.out")"
   append_status "$home" 'step one'
@@ -70,7 +71,7 @@ test_attended_routine_wake_is_handled_on_the_engine_and_stays_off_main() {
   assert_not_contains "$drained" "mark-processed" "a routine outcome must ask for no acknowledgement"
   drained=$(FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" 2>&1' "$ROOT/bin/fm-wake-drain.sh")
   assert_not_contains "$drained" "[seq 1]" "a routine outcome must be listed only once"
-  pass "host: an attended wake the branch may take is handled on the engine, and its routine outcome never wakes main"
+  pass "host: an attended second-mate signal is handled on the engine, and its routine outcome never wakes main"
 }
 
 
@@ -129,6 +130,7 @@ test_engine_in_another_time_zone_handles_its_granted_rows() {
 test_attended_captain_outcome_reaches_main_through_branch_outcomes() {
   local home drained
   home=$(make_home attended-captain attended)
+  printf 'kind=secondmate\n' >> "$home/state/demo.meta"
   echo captain > "$home/stub-mode"
   start_host "$home"
   wait_until 150 watcher_live "$home" || fail "captain: the host never started a watcher cycle"

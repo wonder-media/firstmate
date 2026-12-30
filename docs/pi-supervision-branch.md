@@ -101,7 +101,7 @@ What is never offered, or falls back to main:
 - When a triggering close has no acceptor (extension absent, branch broken), it keeps today's wake-to-main path.
 - Watcher-failure alarms always go to main, because only main can repair the watcher cycle.
 
-Under the away-posture record, the check-kind and decision-owned exclusions lift and every actionable row is offered ("Postures" below).
+Under the away-posture record, the check-kind and main-only row exclusions lift and every actionable row is offered ("Postures" below).
 The no-acceptor fallback and the alarms still reach main in that posture.
 
 #### Decision-owned rows
@@ -113,12 +113,18 @@ A decision-owned event surfaced by `bin/fm-watch.sh`'s signal path gets the same
 - A `captain-held` declaration surfaced through the no-verb fallback.
 - A pending-reply second-mate escalation.
 
-`scopeForUnreadWake` excludes every marked row from what the branch may claim, as well as second-mate signals classified by the span rule below.
+`scopeForUnreadWake` excludes every marked row and applies the second-mate span rule below.
 
 A second mate's status log is one shared channel carrying many independently keyed decisions, so its signal row is judged by the lines presented since the last drain rather than by the whole log.
-The row is excluded when one of those lines is a decision, blocked, or captain-held line, resolves a decision open just before it, or declares, in the status parser's key positions, the key of a decision still open in that log.
-A resolution that closes nothing, key-less beside only keyed decisions or keyed for a key never open, stays routine.
-A key-less line otherwise falls back to its verb; an unrelated open decision alone leaves a routine span eligible, while a mixed span goes wholly to main.
+When attended, the branch may handle exactly one newly unread physical line declaring `done`, `working`, `note`, or the configured resolution verb (default `resolved`).
+A final line ending is optional.
+Additional lines, including blanks and continuation prose, keep the entire span on main.
+Missing or empty status, a standalone turn-end marker, `paused`, decisions, blockers, failures, captain-held declarations, and unknown statuses stay on main.
+An update declaring a key that remains open after processing the full log stays on main.
+A resolution requires a colon or a complete key token and a valid decision key (default `default`).
+It can reach the branch even when it closes a previously presented decision.
+The branch records any result main needs through the [outcome path](#how-outcomes-reach-main).
+An unrelated open decision by itself leaves an informational span eligible.
 The status-presentation cursor bounds that span, and a missing or unmatched cursor falls back to the whole log.
 Single-task crewmate signals keep their existing Pi payload and attended-host whole-log rules, except that the TypeScript decision fold now ignores bare transition words without a colon or complete key token, matching `bin/fm-classify-lib.sh` on both crewmate and second-mate logs.
 
@@ -126,15 +132,15 @@ For a stale row, `scopeForUnreadWake` folds the mapped task's status log.
 It excludes the row when any `needs-decision` remains open or the current meaningful declaration is `captain-held`.
 An unreadable or symlinked status log fails the scope closed rather than influencing routing.
 
-Before cross-referencing them, the dispatcher resolves trigger keys and every currently unread excluded decision row to task identity.
+Before cross-referencing them, the dispatcher resolves trigger keys and every unread main-only signal or stale row to task identity.
 If a task key or endpoint alias names more than one task, including a record with a missing or empty project, the metadata scan is corrupt and the entire wake stays on main rather than selecting an owner by record order.
 Exact keys take precedence over the `fm-` prefix fallback, and project context comes only from the resolved task's own metadata.
 A projectless owner cannot borrow another alias's project or grant routing authority.
 The cross-reference then applies two rules:
 
-- Any signal or stale trigger containing a decision-owned task goes wholly to main, including a batch that also contains routine rows.
-- An unread decision for one task keeps every later signal or stale trigger for that same task on main until the decision row is read.
-  This holds regardless of which key a row carries for that task: its status-file key, its `window=` alias, or its `terminal=` handle, which is what `bin/fm-watch.sh` keys an Orca task's stale rows by.
+- Any signal or stale trigger naming a task with such a row goes wholly to main, including a batch that also contains routine rows.
+- This restriction lasts until the main-only row is read.
+  It applies regardless of which key a row carries for that task: its status-file key, its `window=` alias, or its `terminal=` handle, which is what `bin/fm-watch.sh` keys an Orca task's stale rows by.
 
 Other tasks remain independently eligible.
 The wake message itself retains its existing shape, so other harness-arm scripts remain unchanged.

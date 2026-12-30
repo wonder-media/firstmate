@@ -143,12 +143,9 @@ export interface UnreadWakeScope {
    */
   corrupted: boolean;
   /**
-   * The exact "key" field of every decision-owned signal or stale row this
-   * scan excluded. Signal rows are marked by bin/fm-watch.sh; stale rows are
-   * decision-owned when their task has an open needs-decision or its current
-   * declaration is captain-held. fm-primary-pi-watch.ts cross-references these
-   * keys against the current trigger so its entire coalesced batch is forced
-   * to main.
+   * The exact "key" field of every main-owned signal or stale row this scan
+   * detected. The offer rule cross-references these keys against the current
+   * trigger so its entire coalesced batch goes to main while attended.
    */
   needsDecisionKeys: string[];
   /**
@@ -205,7 +202,7 @@ const UNSAFE_SCOPE: UnreadWakeScope = {
 // starves by being left behind.
 //
 // A signal row marked "needs-decision:" by the watcher, a second-mate signal
-// whose presented span owns a decision (spanIsDecisionOwned), or a stale row
+// whose unread span requires main, or a stale row
 // for a task with an open needs-decision or a current captain-held declaration
 // gets the identical treatment: excluded from eligibleSeqs, never a scan veto,
 // and forced to main on its own triggering close (fm-primary-pi-watch.ts's
@@ -309,8 +306,8 @@ function openDecisions(
   resolveVerb: string,
   heldVerb: string,
   reservedPrefixes: readonly string[],
-  open = new Map<string, "needs-decision" | "blocked">(),
 ): Map<string, "needs-decision" | "blocked"> {
+  const open = new Map<string, "needs-decision" | "blocked">();
   for (const line of lines) {
     const unstamped = statusLineUnstamped(line);
     if (!unstamped.includes(":") && !/\[key=.*\]/.test(unstamped)) continue;
@@ -325,6 +322,12 @@ function openDecisions(
     else open.delete(key);
   }
   return open;
+}
+
+function statusDeclaration(line: string) {
+  const match = /^\s*([a-z][a-z-]*)((?:\s*\[[^\]]*\]|\s+corr=[a-fA-F0-9]{16})*)\s*(:(?!\/\/)|$)/.exec(line);
+  if (!match) return undefined;
+  return { verb: match[1], transition: match[3] === ":" || match[2].includes("[key=") };
 }
 
 function nonBlankLines(text: string): string[] {
@@ -366,29 +369,20 @@ function readPresentationCursor(state: string): Map<string, { ident: string; off
   }
 }
 
-// Walk the presented span in order: a resolution must close a decision that
-// was open immediately before that line, not one opened later in the span.
-// docs/pi-supervision-branch.md owns the routing contract.
-function spanIsDecisionOwned(
+function secondmateLineNeedsMain(
   open: ReadonlyMap<string, string>,
-  presented: readonly string[],
-  span: readonly string[],
+  line: string,
   resolveVerb: string,
   heldVerb: string,
-  reservedPrefixes: readonly string[],
 ): boolean {
-  const before = openDecisions(presented, resolveVerb, heldVerb, reservedPrefixes);
-  for (const line of span) {
-    const verb = statusLineVerb(line);
-    if (["needs-decision", "blocked", heldVerb].includes(verb)) return true;
-    const resolved = verb === resolveVerb ? decisionKey(line) : null;
-    const wasOpen = resolved !== null && before.has(resolved);
-    openDecisions([line], resolveVerb, heldVerb, reservedPrefixes, before);
-    if (resolved !== null && wasOpen && !before.has(resolved)) return true;
-    const key = declaredDecisionKey(line);
-    if (key !== undefined && open.has(key)) return true;
-  }
-  return false;
+  const declaration = statusDeclaration(line);
+  if (!declaration) return true;
+  const { verb, transition } = declaration;
+  if (!["done", "working", "note", resolveVerb].includes(verb) ||
+    ["needs-decision", "blocked", "failed", heldVerb].includes(verb) ||
+    (verb === resolveVerb && !transition)) return true;
+  const key = verb === resolveVerb ? decisionKey(line) : declaredDecisionKey(line);
+  return key === null || (key !== undefined && open.has(key));
 }
 
 export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = false, attendedHost = false): UnreadWakeScope {
@@ -514,14 +508,16 @@ export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = fals
         } catch {
           return UNSAFE_SCOPE;
         }
-        let decisionOwned = false;
+        let decisionOwned = spanRule;
         if (version) {
           let cursor: { ident: string; offset: number } | null | undefined;
           if (spanRule) {
             if (presentationCursor === undefined) presentationCursor = readPresentationCursor(state);
             cursor = presentationCursor?.get(task);
           }
-          const config = spanRule ? `${decisionConfig}\0${cursor?.ident ?? ""}\0${cursor?.offset ?? 0}` : decisionConfig;
+          const config = spanRule
+            ? `${decisionConfig}\0${cursor?.ident ?? ""}\0${cursor?.offset ?? 0}`
+            : decisionConfig;
           const cached = staleDecisionCache.get(ownershipKey);
           if (cached?.version === version && cached.config === config) {
             decisionOwned = cached.decisionOwned;
@@ -541,18 +537,14 @@ export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = fals
             } catch {
               return UNSAFE_SCOPE;
             }
-            const statusLines = nonBlankLines(contents.toString("utf8"));
-            const open = openDecisions(statusLines, resolveVerb, heldVerb, reservedPrefixes);
-            decisionOwned = spanRule
-              ? spanIsDecisionOwned(
-                open,
-                nonBlankLines(contents.subarray(0, spanOffset).toString("utf8")),
-                nonBlankLines(contents.subarray(spanOffset).toString("utf8")),
-                resolveVerb,
-                heldVerb,
-                reservedPrefixes,
-              )
-              : [...open.values()].includes("needs-decision") || statusLineVerb(statusLines.at(-1) ?? "") === heldVerb;
+            const span = spanRule ? contents.subarray(spanOffset).toString("utf8").replace(/\r?\n$/, "") : "";
+            if (!spanRule || (span && !/[\r\n]/.test(span))) {
+              const statusLines = nonBlankLines(contents.toString("utf8"));
+              const open = openDecisions(statusLines, resolveVerb, heldVerb, reservedPrefixes);
+              decisionOwned = spanRule
+                ? secondmateLineNeedsMain(open, span, resolveVerb, heldVerb)
+                : [...open.values()].includes("needs-decision") || statusLineVerb(statusLines.at(-1) ?? "") === heldVerb;
+            }
             staleDecisionCache.set(ownershipKey, { version, config, decisionOwned });
             if (staleDecisionCache.size > 512) {
               staleDecisionCache.delete(staleDecisionCache.keys().next().value!);
@@ -620,11 +612,10 @@ export interface BranchOfferVerdict {
 // still reach the branch on this cycle; it must never also let a check-kind
 // trigger itself slip past main's delivery.
 //
-// A signal close containing a needs-decision status file, or a stale close for
-// a captain-held task, gets the identical main-only treatment as a check-kind
-// trigger. The cross-reference deliberately includes every unread decision
-// row: until that row is read, a later signal or stale trigger for the same
-// task stays on main. Other tasks and heartbeat handling remain independent.
+// A signal or stale close naming a task with an unread main-owned row gets
+// the identical treatment as a check-kind trigger. This includes batches
+// that name other eligible tasks. Independent triggers and heartbeat handling
+// remain eligible.
 //
 // The away posture collapses that partition: every actionable row is
 // branch-eligible and the trigger class no longer forces anything to main
