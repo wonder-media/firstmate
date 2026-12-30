@@ -1852,6 +1852,8 @@ spawn_orca_reclaim_launch_file() {
   return 1
 }
 
+POOL_RETURN_ADVICE="check or repair the pool record first and return the slot using only the recorded path"
+
 spawn_abort_cleanup() {
   local status=$?
   if [ "$RELAUNCH_REPLACEMENT_PENDING" = 1 ] &&
@@ -1953,7 +1955,7 @@ spawn_abort_cleanup() {
     T3CODE_HOME_ENV=0
     if [ "$T3CODE_LEASED" = 1 ]; then
       T3CODE_LEASED=0
-      echo "warning: the T3 thread launch for $ID did not report an outcome; the leased worktree $WT stays leased until any thread T3 bound to it is found in T3 Code and archived, then run 'treehouse return --force $WT' from $PROJ_ABS" >&2
+      echo "warning: the T3 thread launch for $ID did not report an outcome; the leased worktree $WT stays leased until any thread T3 bound to it is found in T3 Code and archived, then $POOL_RETURN_ADVICE" >&2
     else
       echo "warning: the T3 thread launch for $ID did not report an outcome; find and archive any thread it left in T3 Code, then remove the $PROJ_ABS/config/t3code-token link this spawn added, before reusing its home" >&2
     fi
@@ -1965,7 +1967,7 @@ spawn_abort_cleanup() {
         T3CODE_LEASED=0
         local t3_env_files="$WT/.claude/settings.local.json"
         [ "$T3CODE_CLAUDE_CHANNEL_WRITTEN" != 1 ] || t3_env_files="$t3_env_files and $WT/CLAUDE.local.md"
-        echo "warning: could not stop and archive T3 thread $T for $ID, so the leased worktree $WT stays leased; archive the thread in T3 Code, undo the T3 environment this spawn wrote with '$SCRIPT_DIR/fm-t3code-codex-env.sh cleanup $WT' and by removing $t3_env_files, then run 'treehouse return --force $WT' from $PROJ_ABS" >&2
+        echo "warning: could not stop and archive T3 thread $T for $ID, so the leased worktree $WT stays leased; archive the thread in T3 Code, undo the T3 environment this spawn wrote with '$SCRIPT_DIR/fm-t3code-codex-env.sh cleanup $WT' and by removing $t3_env_files, then $POOL_RETURN_ADVICE" >&2
       else
         echo "warning: could not stop and archive T3 thread $T for $ID; archive it in T3 Code, then remove the T3 environment this spawn wrote into $PROJ_ABS: run '$SCRIPT_DIR/fm-t3code-codex-env.sh cleanup $PROJ_ABS', remove the keys FM_T3CODE_ENV_KEYS lists, and FM_T3CODE_ENV_KEYS itself, from its .claude/settings.local.json, and remove its config/t3code-token link" >&2
       fi
@@ -1985,11 +1987,11 @@ spawn_abort_cleanup() {
     if ! "$SCRIPT_DIR/fm-t3code-codex-env.sh" cleanup "$WT" \
       || [ -e "$WT/.claude/settings.local.json" ] \
       || { [ "$T3CODE_CLAUDE_CHANNEL_WRITTEN" = 1 ] && [ -e "$WT/CLAUDE.local.md" ]; }; then
-      echo "warning: could not remove the T3 environment files this spawn wrote into $WT for $ID, so it stays leased; remove them, then run 'treehouse return --force $WT' from $PROJ_ABS" >&2
+      echo "warning: could not remove the T3 environment files this spawn wrote into $WT for $ID, so it stays leased; remove them, then $POOL_RETURN_ADVICE" >&2
     else
       { recorded_wt=$(fm_treehouse_recorded_path "$WT") &&
         (cd "$PROJ_ABS" && treehouse return --force "$recorded_wt") >/dev/null 2>&1; } \
-        || echo "warning: could not return the leased worktree $WT for $ID; run 'treehouse return --force $WT' from $PROJ_ABS" >&2
+        || echo "warning: could not return the leased worktree $WT for $ID; $POOL_RETURN_ADVICE" >&2
     fi
   fi
   if [ "$SPAWN_TASK_LOCK_HELD" = 1 ]; then
@@ -2066,7 +2068,7 @@ spawn_abort_cleanup() {
       (cd "$PROJ_ABS" && treehouse return --force "$recorded_wt") >/dev/null 2>&1; then
       :
     else
-      echo "warning: the worktree $WT stays leased to $ID after the failed spawn; once inspected, run 'treehouse return --force $WT' from $PROJ_ABS" >&2
+      echo "warning: the worktree $WT stays leased to $ID after the failed spawn; once inspected, $POOL_RETURN_ADVICE" >&2
     fi
   fi
   # A kept terminal can restart in the slot even after every process exits.
@@ -2084,7 +2086,7 @@ spawn_abort_cleanup() {
       (cd "$PROJ_ABS" && spawn_treehouse return --force "$recorded_wt") >/dev/null 2>&1; then
       SPAWN_ENDPOINT_CLOSED=1
     else
-      echo "warning: $WT stays leased to $ID after the failed spawn; inspect the copy and close any kept terminal for $W before returning the slot" >&2
+      echo "warning: $WT stays leased to $ID after the failed spawn; inspect the copy and close any kept terminal for $W, then $POOL_RETURN_ADVICE" >&2
     fi
   fi
   # A spawn that aborts after claiming its slot but before its record survives
@@ -5816,12 +5818,12 @@ EOF
         exit 1
       }
       [ -n "$WT" ] || { echo "error: treehouse get --lease did not report a worktree for $ID" >&2; exit 1; }
-      validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID; once inspected, release it with 'treehouse return --force $WT' from $PROJ_ABS)"
+      validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID; once inspected, $POOL_RETURN_ADVICE)"
       T3CODE_LEASED=1
       freshen_spawn_worktree_base "$WT" "$BASE_BRANCH" "$PROJ_ABS" "$MODE" || {
         if [ "$?" -eq 2 ]; then
           T3CODE_LEASED=0
-          echo "error: $WT stays leased to $ID; once inspected, release it with 'treehouse return --force $WT' from $PROJ_ABS" >&2
+          echo "error: $WT stays leased to $ID; once inspected, $POOL_RETURN_ADVICE" >&2
         fi
         exit 1
       }
@@ -6544,7 +6546,7 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
   elif [ "$BACKEND" = herdr ]; then
     spawn_lease_task_slot
     HERDR_LEASED=1
-    validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID; once inspected, release it with 'treehouse return --force $WT' from $PROJ_ABS)"
+    validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID; once inspected, $POOL_RETURN_ADVICE)"
   elif [ "$HC_KEEP_LEASED" = 0 ]; then
     if [ -n "$SPAWN_TREEHOUSE_ROOT" ]; then
       spawn_send_text_line "$WT_TARGET" "treehouse --root $(shell_quote "$SPAWN_TREEHOUSE_ROOT") get"

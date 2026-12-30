@@ -2137,19 +2137,14 @@ fm_treehouse_pool_slot() {  # <project-dir> <worktree>
 # in that pool a second time, free, so a held folder can be handed to a second
 # worker. Prints the spelling <pool>/treehouse-state.json records. Fails with a
 # message when that file cannot be read, lists the folder under no spelling, or
-# lists it under two different ones. A folder with no record file for its slot
-# is printed unchanged: Treehouse itself refuses a folder it does not manage.
+# lists it under two different ones.
 fm_treehouse_recorded_path() {  # <folder>
   local folder=$1 physical state paths path found=''
   if ! physical=$(CDPATH='' cd -- "$folder" 2>/dev/null && pwd -P); then
-    printf '%s\n' "$folder"
-    return 0
+    echo "error: not running treehouse on $folder: cannot resolve the folder" >&2
+    return 1
   fi
   state="$(dirname "$(dirname "$physical")")/treehouse-state.json"
-  if [ ! -e "$state" ] && [ ! -L "$state" ]; then
-    printf '%s\n' "$folder"
-    return 0
-  fi
   if ! paths=$(jq -r '.worktrees[]?.path // empty' "$state" 2>/dev/null); then
     echo "error: not running treehouse on $folder: cannot read the pool record $state" >&2
     return 1

@@ -37,6 +37,7 @@ make_lease_case() {
   fm_test_spawn_home "$home" "$harness"
   fm_git_init_commit "$proj"
   git clone -q "$proj" "$wt"
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$wt" > "$TMP_ROOT/treehouse-state.json"
   fm_test_spawn_brief "$home" "$name" "Exercise the Herdr task-copy lease for $name."
   printf '%s' "$proj" > "$d/cwd"
   printf '%s' "$proj" > "$d/fg"
@@ -283,9 +284,10 @@ test_aborted_spawn_names_the_lease_it_keeps() {
   [ "$status" -ne 0 ] || fail "spawn launched into a dirty leased copy"$'\n'"$out"
   [ ! -e "$dir/home/state/$id.meta" ] || fail "refused spawn published task metadata"
   assert_contains "$out" "stays leased to $id" "an abort did not name the lease that outlives the pane"
-  assert_contains "$out" "treehouse return --force $dir/slot" "an abort did not name the command that releases it"
+  assert_contains "$out" "check or repair the pool record" "recovery must require record verification"
+  assert_not_contains "$out" "treehouse return --force" "recovery must not suggest an unchecked return"
   [ ! -e "$dir/fake/returned" ] || fail "an abort with the endpoint still open returned a slot the operator may want to inspect"
-  pass "an aborted spawn keeps the lease and names the command that releases it"
+  pass "an aborted spawn keeps the lease and requires pool record verification"
 }
 
 test_rolled_back_spawn_after_launch_names_the_lease_it_keeps() {
@@ -297,9 +299,10 @@ test_rolled_back_spawn_after_launch_names_the_lease_it_keeps() {
   [ "$status" -ne 0 ] || fail "spawn succeeded although its launch was not delivered"$'\n'"$out"
   [ ! -e "$dir/home/state/$id.meta" ] || fail "the failed spawn kept its task record"
   assert_contains "$out" "stays leased to $id" "a rolled-back spawn after its launch left the lease unnamed"
-  assert_contains "$out" "treehouse return --force $dir/slot" "a rolled-back spawn after its launch did not name the command that releases it"
+  assert_contains "$out" "check or repair the pool record" "recovery must require record verification"
+  assert_not_contains "$out" "treehouse return --force" "recovery must not suggest an unchecked return"
   [ ! -e "$dir/fake/returned" ] || fail "an abort with the endpoint still open returned a slot the operator may want to inspect"
-  pass "a spawn rolled back after its launch keeps the lease and names the command that releases it"
+  pass "a spawn rolled back after its launch keeps the lease and requires pool record verification"
 }
 
 abort_polytoken_spawn() {

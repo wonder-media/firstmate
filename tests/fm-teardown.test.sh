@@ -218,6 +218,8 @@ SH
   # Add a worktree on a fresh task branch; that branch is where the crewmate commits.
   git -C "$case_dir/project" worktree add -q -b fm/task-x1 "$case_dir/wt" main
 
+  jq -n --arg dir "$case_dir" '{worktrees: (["wt","secondmate-home","child-scout-wt","child-a-wt","child-b-wt"] | map({path: ($dir + "/" + .)}))}' > "$TMP_ROOT/treehouse-state.json"
+
   # Fresh watcher beacon so fm-guard stays quiet.
   touch "$case_dir/state/.last-watcher-beat"
 
@@ -2260,6 +2262,16 @@ EOF
     assert_present "$wt" "$1: refusal removed the worktree"
     assert_present "$case_dir/state/task-x1.meta" "$1: refusal dropped the task record"
   fi
+}
+
+test_return_refuses_an_unresolved_folder() {
+  local result
+  if result=$(bash -c '. "$1/bin/fm-wake-lib.sh"; fm_treehouse_recorded_path "$2"' _ "$ROOT" "$TMP_ROOT/missing" 2>"$TMP_ROOT/resolve.err"); then
+    fail "lookup accepted a missing folder"
+  fi
+  [ -z "$result" ] || fail "lookup offered an unverified return path"
+  assert_grep "cannot resolve" "$TMP_ROOT/resolve.err" "lookup did not explain the refusal"
+  pass "an unresolved folder supplies no return path"
 }
 
 test_return_uses_the_recorded_pool_spelling() {
@@ -6954,6 +6966,7 @@ test_tracked_edit_refusal_diagnostic
 test_mixed_refusal_diagnostic
 test_scout_nested_clone_returns_with_no_untracked_entries
 test_ship_nested_clone_is_refused_and_bytes_stay
+test_return_refuses_an_unresolved_folder
 test_return_uses_the_recorded_pool_spelling
 test_return_refuses_a_folder_recorded_twice
 test_dirty_return_warns_which_slot_was_lost

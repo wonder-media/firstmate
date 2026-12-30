@@ -306,7 +306,9 @@ test_home_seed_uses_treehouse_acquired_home() {
 test_home_seed_returns_treehouse_acquired_home_on_assignment_failure() {
   local home acquired acquired_abs fakebin log err
   home="$TMP_ROOT/dash-fail-home"
-  acquired="$TMP_ROOT/dash-fail-acquired-home"
+  acquired="$TMP_ROOT/dash-fail-acquired-home-pool/1/home"
+  mkdir -p "$TMP_ROOT/dash-fail-acquired-home-pool/1"
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$acquired" > "$TMP_ROOT/dash-fail-acquired-home-pool/treehouse-state.json"
   err="$TMP_ROOT/dash-fail.err"
   mkdir -p "$home/projects" "$home/data" "$home/state"
   fm_git_init_commit "$home/projects/alpha"
@@ -335,7 +337,9 @@ test_home_seed_returns_treehouse_acquired_home_on_assignment_failure() {
 test_home_seed_warns_when_acquired_home_return_fails() {
   local home acquired acquired_abs fakebin log err lease
   home="$TMP_ROOT/dash-return-fail-home"
-  acquired="$TMP_ROOT/dash-return-fail-acquired-home"
+  acquired="$TMP_ROOT/dash-return-fail-acquired-home-pool/1/home"
+  mkdir -p "$TMP_ROOT/dash-return-fail-acquired-home-pool/1"
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$acquired" > "$TMP_ROOT/dash-return-fail-acquired-home-pool/treehouse-state.json"
   err="$TMP_ROOT/dash-return-fail.err"
   mkdir -p "$home/projects" "$home/data" "$home/state"
   fm_git_init_commit "$home/projects/alpha"
@@ -1613,7 +1617,9 @@ test_fm_send_refuses_bare_window_without_home_meta() {
 test_secondmate_teardown_retires_empty_home() {
   local home subhome subhome_abs fakebin log lease fmroot
   home="$TMP_ROOT/teardown-home"
-  subhome="$TMP_ROOT/teardown-subhome"
+  subhome="$TMP_ROOT/teardown-subhome-pool/1/home"
+  mkdir -p "$TMP_ROOT/teardown-subhome-pool/1"
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$subhome" > "$TMP_ROOT/teardown-subhome-pool/treehouse-state.json"
   fmroot="$TMP_ROOT/teardown-fmroot"
   make_firstmate_git_root "$fmroot"
   git -C "$fmroot" worktree add --quiet --detach "$subhome" HEAD
@@ -1875,7 +1881,9 @@ test_secondmate_force_teardown_preserves_nested_restore_status() {
   home="$TMP_ROOT/procevent-nested-fail-home"
   subhome="$TMP_ROOT/procevent-nested-fail-subhome"
   childhome="$TMP_ROOT/procevent-nested-fail-childhome"
-  grandchildhome="$TMP_ROOT/procevent-nested-fail-grandchildhome"
+  grandchildhome="$TMP_ROOT/procevent-nested-fail-grandchildhome-pool/1/home"
+  mkdir -p "$TMP_ROOT/procevent-nested-fail-grandchildhome-pool/1"
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$grandchildhome" > "$TMP_ROOT/procevent-nested-fail-grandchildhome-pool/treehouse-state.json"
   fmroot="$TMP_ROOT/procevent-nested-fail-fmroot"
   sweep_log="$TMP_ROOT/procevent-nested-fail-sweep.log"
   rearm_log="$TMP_ROOT/procevent-nested-fail-rearm.log"
@@ -1925,7 +1933,9 @@ EOF
 test_secondmate_teardown_refuses_failed_leased_home_return() {
   local home subhome subhome_abs fakebin log fmroot err rc sweep_log rearm_log backup
   home="$TMP_ROOT/teardown-return-fail-home"
-  subhome="$TMP_ROOT/teardown-return-fail-subhome"
+  subhome="$TMP_ROOT/teardown-return-fail-subhome-pool/1/home"
+  mkdir -p "$TMP_ROOT/teardown-return-fail-subhome-pool/1"
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$subhome" > "$TMP_ROOT/teardown-return-fail-subhome-pool/treehouse-state.json"
   fmroot="$TMP_ROOT/teardown-return-fail-fmroot"
   err="$TMP_ROOT/teardown-return-fail.err"
   sweep_log="$TMP_ROOT/teardown-return-fail-sweep.log"
@@ -2125,7 +2135,7 @@ EOF
   pass "forced secondmate teardown refuses duplicated descendant pool slots"
 }
 
-# <refusal: lock|spelling> - why the child's return is refused. Either way the
+# <refusal: lock|spelling|missing> - why the child's return is refused. Either way the
 # child worktree must never reach the raw-removal fallback.
 run_child_return_refusal_case() {
   local refusal=$1
@@ -2139,7 +2149,9 @@ run_child_return_refusal_case() {
   fm_git_worktree "$childproj" "$childwt" "force-child-$refusal"
   printf '{"worktrees":[{"name":"1","path":"%s"}]}\n' "$childwt" \
     > "$TMP_ROOT/$refusal-child-pool/treehouse-state.json"
-  if [ "$refusal" = spelling ]; then
+  if [ "$refusal" = missing ]; then
+    rm "$TMP_ROOT/$refusal-child-pool/treehouse-state.json"
+  elif [ "$refusal" = spelling ]; then
     ln -s "$TMP_ROOT/$refusal-child-pool" "$TMP_ROOT/$refusal-child-pool-link"
     printf '{"worktrees":[{"name":"1","path":"%s"},{"name":"1","path":"%s"}]}\n' \
       "$childwt" "$TMP_ROOT/$refusal-child-pool-link/1/alpha" \
@@ -2222,7 +2234,9 @@ SH
     [ -e "$lock" ] || fail "force teardown removed unproven child index.lock"
     grep -F 'not provably stale' "$err" >/dev/null || fail "force teardown did not explain unproven child lock refusal"
   else
-    grep -F 'two spellings' "$err" >/dev/null || fail "force teardown did not explain the spelling refusal"
+    local reason="two spellings"
+    [ "$refusal" != missing ] || reason="cannot read the pool record"
+    grep -F "$reason" "$err" >/dev/null || fail "force teardown did not explain the $refusal refusal"
     grep -F 'treehouse return' "$log" >/dev/null && fail "force teardown ran treehouse return despite the spelling refusal"
   fi
   pass "secondmate force teardown preserves child worktree after a refused return ($refusal)"
@@ -3212,6 +3226,7 @@ test_secondmate_force_teardown_discards_child_work
 test_secondmate_force_teardown_refuses_duplicated_child_slot
 test_secondmate_force_teardown_preserves_child_on_unproven_lock
 test_secondmate_force_teardown_preserves_child_recorded_twice
+run_child_return_refusal_case missing
 test_secondmate_force_teardown_allows_non_state_operational_dir_symlinks_inside_home
 test_secondmate_force_teardown_refuses_operational_dir_symlink_outside_home
 test_secondmate_teardown_refuses_registered_nested_home
