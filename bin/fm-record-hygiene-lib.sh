@@ -16,7 +16,7 @@ WAIT = re.compile(r"\b(?:waits?|waiting|awaits?|awaiting|pending)\b[^.\n]{0,40}\
                   r"|\bcaptain[- ](?:call|decision|word|go|ok)\b|\bdecision for (?:the )?captain\b", re.I)
 NAMED = re.compile(r"\b(?:[Ww]aits?|[Ww]aiting|[Aa]waits?|[Aa]waiting) (?:(?:on|for) )?[A-Z][a-z]+\b")
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
-DATE = r"(?:(\d{4}-\d\d-\d\d)|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2}))\b"
+DATE = r"(?:(\d{4}-\d\d-\d\d)|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2})(?:,?\s+(\d{4}))?)\b"
 PROMISE = re.compile(r"\b(?:(?:ETA|promised|due|deadline)\b[^.\n]{0,30}?"
                      r"|by\s+(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?)" + DATE, re.I)
 
@@ -26,6 +26,8 @@ def promised(m):
             return datetime.date.fromisoformat(m[1])
         # A month and day with no year means the nearest such date.
         month, day = MONTHS.index(m[2].lower()) + 1, int(m[3])
+        if m[4]:
+            return datetime.date(int(m[4]), month, day)
         return min((datetime.date(today.year + n, month, day) for n in (-1, 0, 1)),
                    key=lambda d: abs((d - today).days))
     except ValueError:
@@ -136,16 +138,6 @@ record_hygiene_report() {
     else
       seen_prs="$(printf '%s\t%s' "$pr" "$id")"$'\n'"$seen_prs"
     fi
-  done
-
-  # A request a second mate only acknowledged stays owed until its result.
-  for file in "$STATE"/pending-replies/*; do
-    [ -f "$file" ] && [ ! -L "$file" ] || continue
-    [ "$(fm_meta_get "$file" phase)" = acknowledged ] || continue
-    n=$(fm_meta_get "$file" acked_epoch)
-    case "$n" in ''|*[!0-9]*) continue ;; esac
-    [ "$n" -lt "$cutoff" ] || continue
-    echo "RECORD_HYGIENE: acknowledged over 24 hours ago with no result: $(fm_meta_get "$file" task_id) ${file##*/}: $(fm_meta_get "$file" request_summary)"
   done
 
   # This home's backlog, then each local second mate's, read-only.

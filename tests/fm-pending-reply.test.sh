@@ -141,6 +141,28 @@ latest_record_body() {  # <home> <task>
 
 # --- tests ------------------------------------------------------------------
 
+test_result_verbs_and_acknowledged_restatement() {
+  local home state mate corr verb
+  home=$(setup_parent ack-repair)
+  state="$home/state"
+  mate=$(bind_local_mate "$home" mate)
+  export FM_PENDING_REPLY_NOW=11000
+  fm_write_secondmate_meta "$state/mate.meta" "$mate"
+  for verb in done blocked needs-decision failed resolved; do
+    corr=$(fm_pending_reply_create "$home" "$state" mate "audit")
+    fm_pending_reply_mark_delivered "$state" "$corr"
+    printf 'note [corr=%s]: received\nunknown corr=%s: waiting\n' "$corr" "$corr" >> "$state/mate.status"
+    fm_pending_reply_tick "$state"
+    [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "a non-result closed the request"
+    printf 'paused [corr=%s]: wait\n2026-12-15T21:04:11Z [fm-from-mate] corr=%s %s: report\n' \
+      "$corr" "$corr" "$verb" >> "$mate/state/mate.status"
+    fm_pending_reply_tick "$state"
+    [ "$(phase_of "$state" "$corr")" = resolved ] || fail "stranded $verb did not resolve"
+    grep -Fq "corr=$corr $verb: report" "$state/mate.status" || fail "missing restated $verb"
+  done
+  pass "only result verbs settle acknowledged requests through the mate channel"
+}
+
 test_acknowledgement_keeps_the_whole_ask_open_until_a_result() {
   local home state corr status rec ask
   home=$(setup_parent ack-only)
@@ -379,12 +401,12 @@ test_recovery_fresh_status_read_resolves_before_firing() {
     fail "setup: nothing should resolve yet"
   fi
 
-  # The correlated reply lands, carrying a non-terminal verb, in a write the
+  # The correlated reply lands, in a write the
   # cached signature cannot see (for example a same-size rewrite inside the
   # stat timestamp granularity): the cache now matches the file that holds it,
   # so only a read that bypasses the cache can find the reply.
   rec=$(fm_pending_reply_path "$state" "$corr")
-  printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
+  printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
   fm_pending_reply_set "$rec" parent_status_scan_signature "$(fm_pending_reply_file_signature "$status")"
   if fm_pending_reply_try_resolve "$state" "$corr"; then
     fail "setup: the cached signature should hide the reply from a cached read"
@@ -410,7 +432,7 @@ test_recovery_fresh_status_read_resolves_before_firing() {
   export FM_PENDING_REPLY_NOW=31120
   fm_pending_reply_send_recovery "$state" "$corr" || fail "setup: recovery send failed"
   fm_pending_reply_mark_turn_completed "$state" "$corr" recovery
-  printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
+  printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
   fm_pending_reply_set "$rec" parent_status_scan_signature "$(fm_pending_reply_file_signature "$status")"
   export FM_PENDING_REPLY_NOW=31240
   fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null \
@@ -449,7 +471,7 @@ test_partial_resolve_write_blocks_firing() {
     corr=$(fm_pending_reply_create "$home" "$state" "hibit" "partial resolve before recovery")
     fm_pending_reply_mark_delivered "$state" "$corr"
     fm_pending_reply_mark_turn_completed "$state" "$corr" request
-    printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
+    printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
     if FAIL_RESOLVED_EPOCH=1 FM_PENDING_REPLY_SEND_HOOK=recovery_hook fm_pending_reply_send_recovery "$state" "$corr" 2>/dev/null; then
       fail "recovery must not fire after a partial resolve"
     fi
@@ -463,7 +485,7 @@ test_partial_resolve_write_blocks_firing() {
     FM_PENDING_REPLY_SEND_HOOK=true fm_pending_reply_send_recovery "$state" "$corr" \
       || fail "setup: recovery send failed"
     fm_pending_reply_mark_turn_completed "$state" "$corr" recovery
-    printf 'note [corr=%s]: wrapped up\n' "$corr" >> "$status"
+    printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
     FAIL_RESOLVED_EPOCH=1 fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null || true
     [ "$(phase_of "$state" "$corr")" = resolved ] \
       || fail "partial resolve should block escalation, got $(phase_of "$state" "$corr")"
@@ -2500,6 +2522,7 @@ test_new_id_falls_back_without_openssl() {
 # --- run --------------------------------------------------------------------
 
 test_child_results_are_off_by_default
+test_result_verbs_and_acknowledged_restatement
 test_acknowledgement_keeps_the_whole_ask_open_until_a_result
 test_normal_correlated_reply_resolves_once
 test_completed_turn_no_report_triggers_one_recovery

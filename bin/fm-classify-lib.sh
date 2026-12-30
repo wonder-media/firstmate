@@ -754,7 +754,7 @@ _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else un
   local __fm_rs_rest=$1 __fm_rs_word __fm_rs_led='' __fm_rs_head __fm_rs_slug
   printf -v "$2" '%s' "$1"
   case "$1" in
-    [0-9]*|\[*|'needs-decision key='*|'blocked key='*) ;;
+    corr=*|[0-9]*|\[*|'needs-decision key='*|'blocked key='*) ;;
     *) return 0 ;;
   esac
   while :; do
@@ -765,7 +765,7 @@ _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else un
       [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
       '[fm-from-'*']'|'[corr='*']') ;;
       *)
-        [ -n "$__fm_rs_led" ] || break
+        [ -n "$__fm_rs_led" ] || [ "${3-}" = reply ] || break
         _fm_classify_is_corr_token "$__fm_rs_word" || break
         ;;
     esac
@@ -775,7 +775,7 @@ _fm_status_reply_shape() {  # <status-line> <out-var> -> canonical line, else un
   done
   case "$__fm_rs_rest" in
     needs-decision[[:space:]:[]*|blocked[[:space:]:[]*|working[[:space:]:[]*|paused[[:space:]:[]*) ;;
-    *) return 0 ;;
+    *) [ "${3-}" = reply ] || return 0 ;;
   esac
   case "$__fm_rs_rest" in
     'needs-decision key='*:*|'blocked key='*:*)
@@ -1324,6 +1324,7 @@ status_key_closing_verb() {  # <status-file> <key>
           *) continue ;;
         esac
         if [ "$want" != default ]; then
+          _fm_status_reply_shape "$line" line
           case "$line" in *"[key=$want]"*) ;; *) continue ;; esac
         fi
         ;;

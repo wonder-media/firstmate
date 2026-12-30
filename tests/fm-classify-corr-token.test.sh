@@ -817,6 +817,9 @@ test_secondmate_reply_shapes_open_but_never_close() {
     printf 'resolved [key=shaped]: answered\n' >> "$state/shape-$n.status"
   done
 
+  [ "$(status_key_closing_verb "$state/shape-$n.status" shaped)" = resolved ] \
+    || fail "a bare-key opener must pair with a bracketed resolution"
+
   # A prefixed or echoed line may add a question, never remove one.
   printf 'needs-decision [key=held]: a real captain decision\n' > "$state/stays.status"
   printf '2026-12-15T21:04:11Z resolved [key=held]: prose\n[fm-from-mate] resolved [key=held]: prose\n[fm-from-firstmate] needs-decision [key=echo]: a quoted request\nresolved key=held: prose\n' \

@@ -2833,6 +2833,12 @@ test_closed_copy_of_a_secondmate_hold_is_signalled_while_the_mate_holds_it() {
   tasks_in "$mate" hold "$id" --reason "captain choice pending" --kind captain >/dev/null \
     || fail "could not hold the mate's captain call"
   fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  out=$(run_captain "$home" diverged)
+  assert_contains "$out" "$id	mate	-" "missing status log hid a held question"
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate" remote_host=elsewhere
+  out=$(run_captain "$home" diverged)
+  [ -z "$out" ] || fail "read a remote mate's local namesake"
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
   cat > "$home/state/mate.status" <<EOF
 needs-decision [key=captain-hold-$id-1]: captain hold $id: choose
 resolved [key=captain-hold-$id-1]: cleanup: duplicate, tracked on mate:$id
@@ -2845,17 +2851,35 @@ EOF
     || fail "the closed copy never reached the drain: $drain"
 
   # Re-raising the question puts it back on the open list, so nothing to report.
-  printf 'needs-decision [key=captain-hold-%s-1]: captain hold %s: choose\n' "$id" "$id" \
+  printf 'needs-decision key=captain-hold-%s-1: captain hold %s: choose\n' "$id" "$id" \
     >> "$home/state/mate.status"
   out=$(run_captain "$home" diverged) || fail "diverged failed after the re-raise"
   [ -z "$out" ] || fail "an open copy was reported as hidden: $out"
 
-  # Once the owner no longer holds it, a closed copy is simply closed.
-  printf 'resolved [key=captain-hold-%s-1]: captain hold %s: answered\n' "$id" "$id" \
-    >> "$home/state/mate.status"
-  tasks_in "$mate" 'done' "$id" >/dev/null || fail "could not close the mate's call"
+  (
+    . "$ROOT/bin/fm-wake-lib.sh"
+    export FM_HOME="$home"
+    local log="$home/state/mate.status" close="resolved [key=captain-hold-$id-1]: cleanup"
+    fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
+    assert_not_contains "$(tail -1 "$log")" "resolved" "cleanup hid an open hold"
+    fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate/missing"
+    fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
+    assert_not_contains "$(tail -1 "$log")" "resolved" "cleanup closed an unreadable hold"
+    fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+    tasks_in "$mate" 'done' "$id" >/dev/null || fail "could not close the mate's call"
+    fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
+    assert_contains "$(tail -1 "$log")" "resolved" "released hold could not close"
+  ) || fail "mate cleanup guard failed"
   out=$(run_captain "$home" diverged) || fail "diverged failed after the owner closed it"
   [ -z "$out" ] || fail "a question the owner closed was still reported: $out"
+  local n title
+  title=$(printf '%0200d' 1)
+  for n in {1..11}; do
+    tasks_in "$mate" add "long-$n" "$title" >/dev/null || fail "create long hold"
+    tasks_in "$mate" hold "long-$n" --kind captain --reason "choose" >/dev/null || fail "hold long row"
+  done
+  drain=$(run_drain "$home") || fail "drain failed at cap"
+  assert_contains "$drain" "2 more omitted (byte cap). Full list: bin/fm-captain-hold.sh diverged" "missing overflow count or command"
   pass "a closed main copy stays visible exactly while the second mate still holds the question"
 }
 
@@ -2870,6 +2894,10 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
   printf 'Status: awaiting Dana before the send.\n' > "$home/body.txt"
   tasks_in "$home" update wait-name --body-file "$home/body.txt" >/dev/null
   tasks_in "$home" add late-promise "Sample export, promised for Tue Dec 22" >/dev/null
+  tasks_in "$home" add future-year "Report due Dec 22, 2027" >/dev/null
+  tasks_in "$mate" add past-year "Report due Jan 9, 2026" >/dev/null
+  mkdir -p "$home/state/pending-replies"
+  printf 'phase=acknowledged\nacked_epoch=1\ntask_id=old-ack\n' > "$home/state/pending-replies/old-ack"
   tasks_in "$home" add future-promise "Report due 2027-01-09" >/dev/null
   tasks_in "$home" add plain-row "Tidy the sample list" >/dev/null
   tasks_in "$home" add held-row "Waiting on the captain" >/dev/null
@@ -2886,10 +2914,10 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
     record_hygiene_report
   )
   for row in 'wait-person (waits on someone)' 'wait-name (waits on someone)' \
-    'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
+    'mate/past-year (promised 2026-01-09)' 'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
     assert_contains "$out" "RECORD_HYGIENE: open, not held: $row" "a waiting row was not listed: $row"
   done
-  for row in future-promise plain-row held-row; do
+  for row in old-ack future-year future-promise plain-row held-row; do
     assert_not_contains "$out" "$row" "a row that is not waiting was listed: $row"
   done
   pass "the record review lists open, unheld rows waiting on a person or past a promised date"

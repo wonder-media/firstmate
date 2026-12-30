@@ -44,10 +44,9 @@
 #                           recovery_sent | recovery_failed | recovery_unknown |
 #                           escalated | acknowledged | resolved
 #                           acknowledged: the only correlated lines so far are
-#                           working: or paused:, so the mate has the request and
+#                           non-results, so the mate has the request and
 #                           no recovery or escalation follows, but it stays open
 #                           until a correlated line reports a result
-#   acked_epoch=            when the request became acknowledged, or empty
 #                           An escalated record with an empty delivered_epoch is
 #                           a delivery-unknown escalation, not a missed report:
 #                           its owner may still resend the same correlation, and
@@ -407,7 +406,6 @@ parent_status=$status_path
 parent_status_scan_signature=
 request_summary=$summary
 request_body=$body
-acked_epoch=
 created_epoch=$now
 delivered_epoch=
 phase=awaiting_report
@@ -654,19 +652,14 @@ fm_pending_reply_line_resolves() {  # <line> <corr_id>
   fm_pending_reply_text_has_corr "$line" "$corr"
 }
 
-# 0 when a correlated line only says the request arrived or is being worked:
-# its verb, past any leading correlation token, is working or paused.
-fm_pending_reply_line_acknowledges() {  # <line>
-  local verb word
-  status_line_verb "$1" verb
-  for word in $verb; do
-    case "$word" in
-      corr=*) continue ;;
-      working|paused) return 0 ;;
-      *) return 1 ;;
-    esac
-  done
-  return 1
+fm_pending_reply_line_acknowledges() {
+  local shaped verb
+  _fm_status_reply_shape "$1" shaped reply
+  status_line_verb "$shaped" verb
+  case "$verb" in
+    done|needs-decision|blocked|failed|resolved) return 1 ;;
+    *) return 0 ;;
+  esac
 }
 
 # Scan a status file for a correlated resolve. Prints the first correlated line
@@ -831,14 +824,13 @@ _fm_pending_reply_try_resolve_locked() {  # <state-dir> <corr_id> [status-file-o
     [ -n "$status_override" ] || [ "$unconfirmed" = 1 ] ||
       fm_pending_reply_set "$rec" parent_status_scan_signature "$signature" || return 1
     case "$phase" in
-      awaiting_report|delivery_unknown|recovery_sending|recovery_sent) ;;
+      awaiting_report|delivery_unknown|recovery_sending|recovery_sent|recovery_failed|recovery_unknown) ;;
       *) return 1 ;;
     esac
     if [ -z "$delivered" ]; then
       fm_pending_reply_mark_delivered "$state" "$corr" "$now" || return 1
       rm -f "$marker" 2>/dev/null || true
     fi
-    fm_pending_reply_set "$rec" acked_epoch "$now" || return 1
     fm_pending_reply_set "$rec" phase acknowledged || return 1
     return 1
   fi
@@ -1622,7 +1614,7 @@ fm_pending_reply_tick_one() {  # <state-dir> <corr_id> <busy_state> [secondmate-
   esac
   case "$phase" in
     resolved) return 0 ;;
-    escalated)
+    escalated|acknowledged)
       # Unresolved durable record retained; never auto-delete.
       if [ -n "$sm_home" ]; then
         fm_pending_reply_detect_wrong_home "$state" "$corr" "$sm_home" || true
@@ -1730,10 +1722,6 @@ fm_pending_reply_tick() {  # <state-dir> [checkpoint-command]
       fm_pending_reply_close_escalation "$state" "$corr" || true
       continue
     fi
-    if [ "$phase" = acknowledged ]; then
-      fm_pending_reply_try_resolve "$state" "$corr" || true
-      continue
-    fi
     fm_pending_reply_reconcile_delivery "$state" "$corr" || true
     phase=$(fm_pending_reply_get "$rec" phase)
     delivered=$(fm_pending_reply_get "$rec" delivered_epoch)
@@ -1754,11 +1742,11 @@ fm_pending_reply_tick() {  # <state-dir> [checkpoint-command]
         ;;
     esac
     meta="$state/${task_id}.meta"
-    if [ "$phase" = escalated ]; then
+    if [ "$phase" = escalated ] || [ "$phase" = acknowledged ]; then
       if fm_pending_reply_try_resolve "$state" "$corr"; then
         continue
       fi
-      if [ -f "$meta" ]; then
+      if [ -f "$meta" ] && [ -z "$(fm_meta_get "$meta" remote_host)" ]; then
         sm_home=$(fm_meta_get "$meta" home)
         if [ -n "$sm_home" ]; then
           fm_pending_reply_detect_wrong_home "$state" "$corr" "$sm_home" || true

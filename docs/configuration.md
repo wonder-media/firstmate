@@ -1264,7 +1264,7 @@ Age-based retention works independently of the selected backlog backend and keep
 
 The optional local, gitignored `config/record-hygiene` presence flag opts this home into reporting its own inconsistent task records.
 Create it with `touch "$FM_HOME/config/record-hygiene"`; remove it to stop the report.
-With the flag present, session-start bootstrap prints a `RECORD_HYGIENE:` line for each inconsistency, each open unheld backlog row (this home's and each local second mate's) that waits on a person or names a passed date, and each routed request only acknowledged for over 24 hours, and the watcher heartbeat runs the scan in the background and raises one `check: record hygiene:` notification when its findings change.
+With the flag present, session-start bootstrap prints a `RECORD_HYGIENE:` line for each inconsistency, each open unheld backlog row (this home's and each local second mate's) that waits on a person or names a passed date, and the watcher heartbeat runs the scan in the background and raises one `check: record hygiene:` notification when its findings change.
 It is off by default: without the flag, session start and the heartbeat print no report, move no files, and perform no record-hygiene reads.
 The flag takes effect at the next session start or heartbeat, and is a home-local preference that is not inherited by secondmate homes.
 [`architecture.md`](architecture.md#task-status-archives) owns scan scope and status-log archiving; [`bin/fm-record-hygiene-lib.sh`](../bin/fm-record-hygiene-lib.sh) owns the mechanics.

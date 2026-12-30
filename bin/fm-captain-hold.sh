@@ -2320,8 +2320,7 @@ EOF
 # `captain-hold-<task>-<n>` decision its home published on this parent's status
 # log. Closing that copy leaves the question held in the mate's own backlog and
 # gone from this home's open list, so command_diverged_mates reports it too,
-# reading that backlog read-only. Only the newest occurrence counts, only a
-# `resolve` close counts, and a remote mate's backlog is not readable from here.
+# reading that backlog read-only.
 #
 # Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, in
 # status-log then key order; nothing when the two records agree.
@@ -2344,35 +2343,43 @@ captain_held_rows() {  # <data-dir>
 }
 
 command_diverged_mates() {
-  local resolve held f origin home closed rows id title key
+  local resolve held f origin home copies rows id title key
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
-  for f in "$STATE"/*.status; do
+  for f in "$STATE"/*.meta; do
     [ -f "$f" ] && [ -r "$f" ] && [ ! -L "$f" ] || continue
-    origin=$(basename "$f"); origin=${origin%.status}
+    origin=$(basename "$f"); origin=${origin%.meta}
     [ "$(meta_value "$STATE/$origin.meta" kind)" = secondmate ] || continue
+    [ -z "$(meta_value "$f" remote_host)" ] || continue
     home=$(meta_value "$STATE/$origin.meta" home)
     [ -n "$home" ] && [ -d "$home/data" ] || continue
-    # "<task>\t<key>" for each task whose newest copy ends resolved.
-    closed=$(grep -F '[key=captain-hold-' "$f" 2>/dev/null | while IFS= read -r line; do
+    f="$STATE/$origin.status"
+    copies=$({
+      if [ -f "$f" ] && [ ! -L "$f" ]; then
+        grep -F 'key=captain-hold-' "$f" 2>/dev/null || true
+      fi
+    } | while IFS= read -r line; do
         _fm_decision_fold_action "$line" "$resolve" "$held" secondmate
         case "$_FM_FOLD_KEY" in captain-hold-?*-[0-9]*) ;; *) continue ;; esac
         printf '%s\t%s\n' "$_FM_FOLD_KEY" "$_FM_FOLD_VERB"
-      done | awk -F'\t' -v resolve="$resolve" '
+      done | awk -F'\t' '
         {
           n = $1; sub(/.*-/, "", n)
           if (n !~ /^[0-9]+$/) next
           id = $1; sub(/^captain-hold-/, "", id); sub(/-[0-9]+$/, "", id)
           if (!(id in top) || n + 0 >= top[id]) { top[id] = n + 0; key[id] = $1; verb[id] = $2 }
         }
-        END { for (id in top) if (verb[id] == resolve) print id "\t" key[id] }
+        END { for (id in top) print id "\t" key[id] "\t" verb[id] }
       ' | LC_ALL=C sort)
-    [ -n "$closed" ] || continue
     rows=$(captain_held_rows "$home/data") || continue
     while IFS=$'\t' read -r id title; do
       [ -n "$id" ] || continue
-      key=$(printf '%s\n' "$closed" | awk -F'\t' -v id="$id" '$1 == id { print $2; exit }')
-      [ -n "$key" ] || continue
+      key=$(printf '%s\n' "$copies" | awk -F'\t' -v id="$id" '$1 == id { print $2, $3; exit }')
+      case "$key" in
+        *" needs-decision"|*" blocked") continue ;;
+        *" $resolve") key=${key% *} ;;
+        *) key=- ;;
+      esac
       printf '%s\t%s\t%s\t%s\n' "$id" "$origin" "$key" "$(sanitize_field "$title")"
     done <<EOF
 $rows
@@ -2399,8 +2406,8 @@ open_task_ids() {
 # over-includes tokens that are only prose, and status_key_closing_verb below is
 # what actually decides what the stream says about a key.
 status_log_key_tokens() {  # <status-file>
-  grep -o '\[key=[A-Za-z0-9._-]*\]' "$1" 2>/dev/null |
-    sed 's/^\[key=//; s/\]$//' | LC_ALL=C sort -u
+  grep -o 'key=[A-Za-z0-9._-]*' "$1" 2>/dev/null |
+    sed 's/^key=//' | LC_ALL=C sort -u
 }
 
 list_has_line() {  # <newline-separated-list> <value>

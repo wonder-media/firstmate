@@ -478,7 +478,7 @@ It flags exactly one condition, where all of these hold:
 - The task still carries the captain-hold annotations.
 - The task's key was closed on the status side by the resolve verb, resolved through the collapsed identity (the key is the task id) or the legacy derived one.
 
-It also flags a second mate's call whose copy this home closed: the newest `captain-hold-<task>-<n>` key on that mate's status log ends with the resolve verb while the mate's own backlog still holds the task for the captain.
+It also lists local second mates’ captain holds without an open main copy, including missing status logs. A dash in the key column means there is no resolved key to show. Run `bin/fm-captain-hold.sh diverged` for the full list and reconcile in the owning home. Main refuses to close a numbered copy while the owner still holds it or cannot be checked.
 That backlog is read, never written, and only a local mate's can be read.
 
 It closes nothing, ever.

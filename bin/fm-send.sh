@@ -730,6 +730,10 @@ if [ -n "$RESOLVE_KEYS" ]; then
   for k in $RESOLVE_KEYS; do
     case "$resolve_open_set" in
     "$k"$'\t'* | *$'\n'"$k"$'\t'*)
+      if ! fm_mate_hold_can_close "$RESOLVE_STATUS_FILE" "$k"; then
+        echo "error: cannot confirm the owning mate released $k, nothing was sent" >&2
+        exit 1
+      fi
       RESOLVE_STATUS_KEYS="${RESOLVE_STATUS_KEYS}${RESOLVE_STATUS_KEYS:+ }$k"
       resolve_resend_args="$resolve_resend_args --resolve-key $k"
       continue
