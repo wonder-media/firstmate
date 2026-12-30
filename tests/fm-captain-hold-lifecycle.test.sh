@@ -2911,6 +2911,14 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
   home=$(make_home waiting-main)
   mate=$(make_home waiting-owner)
   fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate" window=x
+  printf 'Approved.\n\nWaiting on the captain is over. The report due Dec 20, 2026 was sent.\n' > "$home/answer.txt"
+  tasks_in "$home" add released-work "Ship the widget" >/dev/null
+  printf 'Still waiting on the owner. Export due Dec 21, 2026.\n' > "$mate/body.txt"
+  tasks_in "$mate" add remaining-work "Export widget" --body-file "$mate/body.txt" >/dev/null
+  run_captain "$home" hold released-work --reason "choose" >/dev/null || fail "hold main work"
+  run_captain "$mate" hold remaining-work --reason "choose" >/dev/null || fail "hold mate work"
+  run_captain "$home" answer released-work --decision-file "$home/answer.txt" --release >/dev/null || fail "release main work"
+  run_captain "$mate" answer remaining-work --decision-file "$home/answer.txt" --release >/dev/null || fail "release mate work"
   tasks_in "$home" add system-wait "Waiting on GitHub checks" >/dev/null
   tasks_in "$mate" add calendar-wait "Awaiting Monday deployment" >/dev/null
   tasks_in "$mate" add vault-wait "Waiting on vault" >/dev/null
@@ -2940,11 +2948,11 @@ test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
     record_hygiene_report
     FM_RECORD_HYGIENE_TODAY=2028-03-01 record_hygiene_waiting_rows "$DATA" leap/ 10 | grep -F "leap/leap-day"
   )
-  for row in 'wait-person (waits on someone)' 'wait-name (waits on someone)' \
+  for row in 'mate/remaining-work (waits on someone; promised 2026-12-21)' 'wait-person (waits on someone)' 'wait-name (waits on someone)' \
     'leap/leap-day (promised 2028-02-29)' 'mate/past-year (promised 2026-01-09)' 'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
     assert_contains "$out" "RECORD_HYGIENE: open, not held: $row" "a waiting row was not listed: $row"
   done
-  for row in system-wait calendar-wait vault-wait old-ack future-year future-promise plain-row held-row; do
+  for row in released-work system-wait calendar-wait vault-wait old-ack future-year future-promise plain-row held-row; do
     assert_not_contains "$out" "$row" "a row that is not waiting was listed: $row"
   done
   pass "the record review lists open, unheld rows waiting on a person or past a promised date"

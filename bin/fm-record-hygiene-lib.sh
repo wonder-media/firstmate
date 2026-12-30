@@ -10,8 +10,20 @@ record_hygiene_waiting_rows() {  # <data-dir> <label-prefix> <read-timeout>
     return 0
   }
   printf '%s\n' "$output" | python3 -I -c '
-import calendar, datetime, json, re, sys
+import calendar, datetime, hashlib, json, re, sys
 prefix, today = sys.argv[1], datetime.date.fromisoformat(sys.argv[2])
+RESOLUTION = re.compile(r"^Resolution recorded by fm-(?:captain|decision)-hold\.\nDecision digest: (\w+)\n"
+                        r"(?:[^\n]+\n)*\n(?:Captain decision|Reconciliation evidence):\n", re.M)
+
+def current_body(body):
+    for record in reversed(list(RESOLUTION.finditer(body))):
+        tail = body[record.end():]
+        for end in re.finditer(r"\n(?:Selected answer: [^\n]*\n?)?(?=\n|\Z)|\Z", tail):
+            if hashlib.sha256(tail[:end.start()].encode()).hexdigest() == record[1]:
+                body = body[:record.start()] + tail[end.end():]
+                break
+    return body
+
 WAIT = re.compile(r"\b(?:waits?|waiting|awaits?|awaiting|pending)\b[^.\n]{0,40}\b(?:captain|owner|his|her|their)\b"
                   r"|\bcaptain[- ](?:call|decision|word|go|ok)\b|\bdecision for (?:the )?captain\b", re.I)
 NAMED = re.compile(r"\b(?:[Ww]aits?|[Ww]aiting|[Aa]waits?|[Aa]waiting) (?:(?:on|for) )?"
@@ -55,7 +67,7 @@ for line in sys.stdin.read().splitlines():
     row = dict(zip(names, values))
     if row.get("state") == "done" or row.get("held") == "yes" or row.get("hold_kind") not in ("-", ""):
         continue
-    text = row.get("title", "") + "\n" + row.get("body", "")
+    text = row.get("title", "") + "\n" + current_body(row.get("body", ""))
     why = ["waits on someone"] if WAIT.search(text) or NAMED.search(text) else []
     late = [d for d in map(promised, PROMISE.finditer(text)) if d < today]
     if late:
