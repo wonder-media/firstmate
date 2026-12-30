@@ -3390,7 +3390,7 @@ fm_wake_status_mark_current() {  # <state> <status-file>
 }
 
 fm_mate_hold_can_close() (
-  local meta=${1%.status}.meta key=$2 home id show
+  local meta=${1%.status}.meta key=$2 home id rc=0
   case "$key" in captain-hold-?*-[0-9]*) ;; *) return 0 ;; esac
   case "${key##*-}" in *[!0-9]*) return 0 ;; esac
   [ -f "$meta" ] && [ -r "$meta" ] && [ ! -L "$meta" ] || return 1
@@ -3400,12 +3400,9 @@ fm_mate_hold_can_close() (
   home=$(fm_meta_get "$meta" home)
   [ -n "$home" ] && [ -d "$home/data" ] || return 1
   id=${key#captain-hold-}
-  show=$(FM_HOME="$home" FM_DATA_OVERRIDE='' FM_STATE_OVERRIDE='' "$FM_WAKE_LIB_DIR/fm-tasks-axi.sh" show "${id%-*}" --full) || return 1
-  printf '%s
-' "$show" | awk '
-    /^  state: / && !state {state=$2}
-    /^  hold_kind: / && !kind {kind=$2}
-    END {exit !(state == "done" || (state && kind && kind != "captain"))}'
+  FM_HOME="$home" FM_DATA_OVERRIDE='' FM_STATE_OVERRIDE='' FM_CONFIG_OVERRIDE='' \
+    "$FM_WAKE_LIB_DIR/fm-captain-hold.sh" open "${id%-*}" --distinguish-absent || rc=$?
+  [ "$rc" -eq 1 ]
 )
 
 # Guarded self-announced status append - the one dedup primitive for the status

@@ -2885,6 +2885,9 @@ EOF
     fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
     assert_not_contains "$(tail -1 "$log")" "resolved" "cleanup closed an unreadable hold"
     fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+    local rc=0
+    fm_wake_status_append_self_announced "$home/state" "$log" "resolved [key=captain-hold-missing-1]: cleanup" || rc=$?
+    [ "$rc" = 3 ] || fail "absent owner task did not veto cleanup"
     tasks_in "$mate" 'done' "$id" >/dev/null || fail "could not close the mate's call"
     fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
     assert_contains "$(tail -1 "$log")" "resolved" "released hold could not close"

@@ -800,14 +800,18 @@ test_stamped_close_line_stays_within_the_status_line_cap() {
 
 test_owner_close_races() {
   local scenario home fb diagnostic key=captain-hold-choice-1
+  local real_tasks
+  real_tasks=$(command -v tasks-axi) || { echo "skip: owner races require tasks-axi"; return 0; }
   for scenario in veto reopen; do
     home=$(setup_home "$scenario")
     fb=$(make_stubs "$home")
     mkdir -p "$home/data"
+    touch "$home/data/backlog.md"
     fm_write_secondmate_meta "$home/state/domain.meta" "$home" "sess:fm-domain"
     printf 'needs-decision [key=%s]: choose\n' "$key" > "$home/state/domain.status"
     cat > "$fb/tasks-axi" <<'SH'
 #!/usr/bin/env bash
+[ "$1" = show ] && [ "$2" = choice ] || exec "$REAL_TASKS_AXI" "$@"
 if [ "$SCENARIO" = veto ] && [ -f "$FM_HOME/checked" ]; then
   printf '  state: open\n  hold_kind: captain\n'
 else
@@ -823,7 +827,7 @@ fi
 wc -c < "$1" | tr -d ' '
 SH
     chmod +x "$fb/tasks-axi" "$fb/size"
-    if diagnostic=$(env PATH="$fb:$PATH" SCENARIO="$scenario" FM_STATUS_SIZE_READER="$fb/size" \
+    if diagnostic=$(env PATH="$fb:$PATH" REAL_TASKS_AXI="$real_tasks" SCENARIO="$scenario" FM_STATUS_SIZE_READER="$fb/size" \
       FM_ROOT_OVERRIDE="$home" FM_HOME="$home" FM_SEND_LOG="$home/log" FM_SEND_SETTLE=0 \
       "$SEND" fm-domain --resolve-key "$key" yes 2>&1); then
       fail "$scenario should leave the decision open"
