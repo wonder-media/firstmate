@@ -1460,6 +1460,18 @@ EOF
   assert_equals 3 "$(grep -c 'captain-hold-dated-call-1' "$channel")" \
     "an exact retry of the latest hold state duplicated the parent line: $(cat "$channel")"
 
+  printf 'needs-decision key=captain-hold-dated-call-1: different choice\n' >> "$channel"
+  run_captain "$mate" hold dated-call --reason "dated choice pending" --until 2099-01-01 >/dev/null \
+    || fail "restoring a hold after a bare-key update failed"
+  assert_equals 'needs-decision [key=captain-hold-dated-call-1] [until=2099-01-01]: captain hold dated-call: dated choice pending' \
+    "$(tail -n 1 "$channel" | sed -E 's/ \[at=[0-9]+\]//')" \
+    "a bare-key update hid the restored owner reason"
+  printf 'blocked key=captain-hold-dated-call-10: another occurrence\n' >> "$channel"
+  run_captain "$mate" hold dated-call --reason "dated choice pending" --until 2099-01-01 >/dev/null \
+    || fail "retry after an unrelated update failed"
+  assert_equals 4 "$(grep -Fc 'key=captain-hold-dated-call-1]' "$channel")" \
+    "a different occurrence defeated retry suppression"
+
   run_captain "$mate" hold mate-call --title "Choose the mate release" \
     --reason "release choice pending" --repo sample >/dev/null \
     || fail "mate hold failed"
