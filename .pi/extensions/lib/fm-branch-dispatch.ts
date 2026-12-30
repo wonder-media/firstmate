@@ -348,29 +348,20 @@ function readPresentationCursor(state: string): Map<string, { ident: string; off
   }
 }
 
-// A resolution of a previously presented decision brings no new ask. If the
-// span also opens a decision or has an update for a still-open key, main takes
-// the batch. Only known status declarations may stay off main.
-function secondmateSpanNeedsMain(
+function secondmateLineNeedsMain(
   open: ReadonlyMap<string, string>,
-  span: readonly string[],
-  informationalVerbs: ReadonlySet<string>,
+  line: string,
   resolveVerb: string,
   heldVerb: string,
 ): boolean {
-  for (const [index, line] of span.entries()) {
-    const declaration = statusDeclaration(line);
-    if (!declaration) {
-      if (index === 0) return true;
-      continue;
-    }
-    const { verb, transition } = declaration;
-    if (!informationalVerbs.has(verb) || ["needs-decision", "blocked", "failed", heldVerb].includes(verb) ||
-      (verb === resolveVerb && !transition)) return true;
-    const key = verb === resolveVerb ? decisionKey(line) : declaredDecisionKey(line);
-    if (key === null || (key !== undefined && open.has(key))) return true;
-  }
-  return false;
+  const declaration = statusDeclaration(line);
+  if (!declaration) return true;
+  const { verb, transition } = declaration;
+  if (!["done", "working", "note", resolveVerb].includes(verb) ||
+    ["needs-decision", "blocked", "failed", heldVerb].includes(verb) ||
+    (verb === resolveVerb && !transition)) return true;
+  const key = verb === resolveVerb ? decisionKey(line) : declaredDecisionKey(line);
+  return key === null || (key !== undefined && open.has(key));
 }
 
 export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = false, attendedHost = false): UnreadWakeScope {
@@ -424,8 +415,6 @@ export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = fals
   const staleDecisionOwnership = new Map<string, boolean>();
   const resolveVerb = process.env.FM_CLASSIFY_RESOLVE_VERB || "resolved";
   const heldVerb = process.env.FM_CLASSIFY_CAPTAIN_HELD_VERB || "captain-held";
-  const pausedVerb = process.env.FM_CLASSIFY_PAUSED_VERB || "paused";
-  const informationalVerbs = new Set(["done", "working", "note", resolveVerb, pausedVerb]);
   const reservedPrefixes = (process.env.FM_CLASSIFY_RESERVED_KEY_PREFIXES || "pending-reply-")
     .split(/\s+/)
     .filter(Boolean);
@@ -498,7 +487,7 @@ export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = fals
         } catch {
           return UNSAFE_SCOPE;
         }
-        let decisionOwned = false;
+        let decisionOwned = spanRule;
         if (version) {
           let cursor: { ident: string; offset: number } | null | undefined;
           if (spanRule) {
@@ -506,7 +495,7 @@ export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = fals
             cursor = presentationCursor?.get(task);
           }
           const config = spanRule
-            ? `${decisionConfig}\0${pausedVerb}\0${cursor?.ident ?? ""}\0${cursor?.offset ?? 0}`
+            ? `${decisionConfig}\0${cursor?.ident ?? ""}\0${cursor?.offset ?? 0}`
             : decisionConfig;
           const cached = staleDecisionCache.get(ownershipKey);
           if (cached?.version === version && cached.config === config) {
@@ -527,17 +516,14 @@ export function scopeForUnreadWake(state: string, heartbeat: boolean, afk = fals
             } catch {
               return UNSAFE_SCOPE;
             }
-            const statusLines = nonBlankLines(contents.toString("utf8"));
-            const open = openDecisions(statusLines, resolveVerb, heldVerb, reservedPrefixes);
-            decisionOwned = spanRule
-              ? secondmateSpanNeedsMain(
-                open,
-                nonBlankLines(contents.subarray(spanOffset).toString("utf8")),
-                informationalVerbs,
-                resolveVerb,
-                heldVerb,
-              )
-              : [...open.values()].includes("needs-decision") || statusLineVerb(statusLines.at(-1) ?? "") === heldVerb;
+            const span = spanRule ? contents.subarray(spanOffset).toString("utf8").replace(/\r?\n$/, "") : "";
+            if (!spanRule || (span && !/[\r\n]/.test(span))) {
+              const statusLines = nonBlankLines(contents.toString("utf8"));
+              const open = openDecisions(statusLines, resolveVerb, heldVerb, reservedPrefixes);
+              decisionOwned = spanRule
+                ? secondmateLineNeedsMain(open, span, resolveVerb, heldVerb)
+                : [...open.values()].includes("needs-decision") || statusLineVerb(statusLines.at(-1) ?? "") === heldVerb;
+            }
             staleDecisionCache.set(ownershipKey, { version, config, decisionOwned });
             if (staleDecisionCache.size > 512) {
               staleDecisionCache.delete(staleDecisionCache.keys().next().value!);

@@ -116,14 +116,11 @@ A decision-owned event surfaced by `bin/fm-watch.sh`'s signal path gets the same
 `scopeForUnreadWake` excludes every marked row and applies the second-mate span rule below.
 
 A second mate's status log is one shared channel carrying many independently keyed decisions, so its signal row is judged by the lines presented since the last drain rather than by the whole log.
-Attended, the branch may handle a span containing only `done`, `working`, `note`, `paused`, or `resolved` updates.
-A turn-end marker with no new status lines is also eligible.
+When attended, the branch may handle exactly one newly unread physical line declaring `done`, `working`, `note`, or `resolved`.
+A final line ending is optional. Additional lines, including blanks and continuation prose, keep the entire span on main.
+Missing or empty status, a standalone turn-end marker, `paused`, decisions, blockers, failures, captain-held declarations, and unknown statuses stay on main.
+A resolution that closes an already presented decision is eligible. An update naming a still-open decision stays on main.
 The branch records any result main needs through the [outcome path](#how-outcomes-reach-main).
-A resolution that closes an already presented decision is eligible.
-A declaration starts with one lowercase status verb, optionally followed by bracketed markers or a correlation token, then a colon or the end of the line.
-A complete `[key=…]` marker allows a decision to open or close without a colon.
-Continuation prose belongs to the preceding declaration, even when it mentions a key mid-sentence.
-A decision, blocker, failure, captain-held declaration, unknown status verb, span starting with undeclared text, or update naming a still-open decision keeps the whole close on main.
 An unrelated open decision by itself leaves an informational span eligible.
 The status-presentation cursor bounds that span, and a missing or unmatched cursor falls back to the whole log.
 Single-task crewmate signals keep their existing Pi payload and attended-host whole-log rules, except that the TypeScript decision fold now ignores bare transition words without a colon or complete key token, matching `bin/fm-classify-lib.sh` on both crewmate and second-mate logs.

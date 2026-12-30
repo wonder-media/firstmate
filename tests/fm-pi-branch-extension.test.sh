@@ -5287,30 +5287,18 @@ expectRoute("unrelated open hold stamped with a readable time", "needs-decision 
   "done: sample-a PR merged\n", true);
 expectRoute("routine note that only mentions an open key in prose", hold,
   "done: sample-a merged, unrelated to [key=old-hold]\n", true);
-expectRoute("routine progress with continuation prose", hold,
-  "done: logged a task\nDetails recorded in the backlog\nNext review: Friday\nhttps://example.org/tasks\n", true);
-expectRoute("continuation prose merely mentions keys", hold,
-  "done: logged a task\nDetails recorded under [key=other]\nsee also [key=old-hold]: prior discussion\n", true);
-expectRoute("a marker followed by prose does not close a decision", hold,
-  "note: logged a task\nresolved [key=old-hold] in another project\nworking [key=old-hold]: checking\n", false);
-expectRoute("embedded failure with a wait marker", hold,
-  "working: dispatched a worker\nfailed [wait=ci]\n", false);
-expectRoute("correlated keyed blocker after routine progress", hold,
-  "note: logged a task\nblocked corr=0123456789abcdef [key=access]: unavailable\n", false);
-expectRoute("blocker embedded after continuation prose", hold,
-  "note: logged a task\nDetails recorded in the backlog\nblocked [at=10:30]: missing access\ndone: filed report\n", false);
-for (const verb of ["blocked", "needs-decision", "failed", "captain-held", "holding"]) {
-  expectRoute(`embedded keyed ${verb} without a colon`, "",
-    `done: logged a task\n${verb} [key=access]\n`, false);
+for (const line of ["done: logged a task\n", "working: dispatched a worker\r\n",
+  "note: recorded progress", "resolved [key=old-hold]\n"]) {
+  expectRoute("one routine line", hold, line, true);
 }
-expectRoute("colonless update names an open key", hold,
-  "done: logged a task\nworking [at=10:30] [key=old-hold]\n", false);
-expectRoute("colonless resolution closes a presented key", hold,
-  "done: logged a task\nresolved [key=old-hold]\n", true);
-expectRoute("invalid colonless resolution cannot be treated as prose", hold,
-  "done: logged a task\nresolved [key=bad key]\n", false);
-expectRoute("colonless routine declaration with prose", hold,
-  "note [key=other]\nDetails recorded in the backlog\n", true);
+for (const span of ["", "\n", "\ndone: logged\n", "done: logged\n\n", "done: logged\r\n \r\n",
+  "done: logged\nnote: recorded", "done: logged a task\nDetails recorded in the backlog\n",
+  "done: logged a task\nDetails recorded under [key=other]\n", "done: logged a task\nblocked [key=access]\n",
+  "done: logged a task\nfailed corr=deadbeef: worker lost access\n", "paused: waiting for CI\n",
+  "needs-decision: choose\n", "failed: worker lost access\n", "holding: review\n",
+  "note corr=deadbeef: invalid\n", "working [at=10:30] [key=old-hold]\n", "resolved [key=bad key]\n"]) {
+  expectRoute(`main retains ${JSON.stringify(span)}`, hold, span, false);
+}
 expectRoute("mixed routine and decision span", hold,
   "done: sample-b PR merged\nneeds-decision [key=new-call]: pick an option\n", false);
 expectRoute("same-key update to an open decision", hold,
@@ -5321,7 +5309,7 @@ expectRoute("key-less blocked line", hold, "blocked: cannot reach the forge\n", 
 expectRoute("informational span closing an already presented hold",
   "needs-decision [key=captain-hold-child-1]: choose an option\n",
   "working: dispatched a worker\nnote: logged a task\npaused: waiting for CI\n" +
-  "resolved [key=captain-hold-child-1]: captain hold child: answered\ndone: sample-c merged\n", true);
+  "resolved [key=captain-hold-child-1]: captain hold child: answered\ndone: sample-c merged\n", false);
 expectRoute("decision opened and closed within one span", "",
   "needs-decision [key=new-call]: choose\nresolved [key=new-call]: answered\n", false);
 expectRoute("key-less resolution beside an unrelated open hold", hold, "resolved: routine follow-up\n", true);
@@ -5336,10 +5324,13 @@ expectRoute("captain-held declaration", "working: history\n", "captain-held [key
 stage("mate", hold, "");
 writeFileSync(`${state}/.wake-queue`, "1\t1\tsignal\tmate.turn-ended\tsignal: mate.turn-ended\n");
 for (const attendedHost of [false, true]) {
-  if (!branchOfferForWake(state, `signal: ${state}/mate.turn-ended`, false, attendedHost).eligible) {
-    throw new Error("a turn-end marker with no new status did not reach the branch");
+  if (branchOfferForWake(state, `signal: ${state}/mate.turn-ended`, false, attendedHost).eligible) {
+    throw new Error("a turn-end marker with no new status reached the branch");
   }
 }
+
+rmSync(`${state}/mate.status`);
+if (verdicts().some(Boolean)) throw new Error("a turn-end marker without a status file reached the branch");
 
 // A routine second-mate row cannot carry a marked decision or a check trigger.
 stage("mate", hold, "done: sample-c PR merged\n");
