@@ -5301,6 +5301,12 @@ for (const span of ["", "\n", "\ndone: logged\n", "done: logged\n\n", "done: log
 }
 expectRoute("mixed routine and decision span", hold,
   "done: sample-b PR merged\nneeds-decision [key=new-call]: pick an option\n", false);
+const accessHold = "needs-decision [key=access] corr=deadbeef: choose\n";
+expectRoute("historical decision survives trailing correlation text", accessHold,
+  "working [key=access]: investigating\n", false);
+expectRoute("historical resolution closes the same key",
+  accessHold + "resolved [key=access] corr=deadbeef: answered\n",
+  "working [key=access]: investigating\n", true);
 expectRoute("same-key update to an open decision", hold,
   "working [key=old-hold]: still gathering evidence\n", false);
 expectRoute("same-key update behind a readable time stamp", hold,
@@ -5358,7 +5364,7 @@ for (const [order, queue, signalSeq, staleSeq] of [
   ["stale first", "1\t1\tstale\tmate\tstale: mate\n1\t2\tsignal\tmate.status\tsignal: mate.status", "2", "1"],
   ["signal first", "1\t1\tsignal\tmate.status\tsignal: mate.status\n1\t2\tstale\tmate\tstale: mate", "1", "2"],
 ]) {
-  stage("mate", hold, "done: sample-e PR merged\n");
+  stage("mate", accessHold, "done: sample-e PR merged\n");
   writeFileSync(`${state}/.wake-queue`, queue);
   for (const attendedHost of [false, true]) {
     const scope = scopeForUnreadWake(state, false, false, attendedHost);
@@ -5370,7 +5376,7 @@ for (const [order, queue, signalSeq, staleSeq] of [
 
 // Single-task crewmate logs are unchanged: Pi judges only the row payload, and
 // the attended host keeps its whole-log rule.
-stage("crew", hold, "done: routine follow-up\n");
+stage("crew", accessHold, "working: routine follow-up\n");
 const [crewPi, crewHost] = verdicts();
 if (!crewPi || crewHost) throw new Error(`crewmate signal routing changed: pi=${crewPi} host=${crewHost}`);
 process.exit(0);

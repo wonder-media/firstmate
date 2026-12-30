@@ -288,9 +288,9 @@ function openDecisions(
 ): Map<string, "needs-decision" | "blocked"> {
   const open = new Map<string, "needs-decision" | "blocked">();
   for (const line of lines) {
-    const declaration = statusDeclaration(line);
-    if (!declaration?.transition) continue;
-    const { verb } = declaration;
+    const unstamped = statusLineUnstamped(line);
+    if (!unstamped.includes(":") && !/\[key=.*\]/.test(unstamped)) continue;
+    const verb = statusLineVerb(line);
     if (!["needs-decision", "blocked", resolveVerb, heldVerb].includes(verb)) continue;
     const key = decisionKey(line);
     if (!key) continue;
