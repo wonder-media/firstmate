@@ -826,17 +826,17 @@ _fm_pending_reply_try_resolve_locked() {  # <state-dir> <corr_id> [status-file-o
   fi
   now=$(fm_pending_reply_now)
   if fm_pending_reply_line_acknowledges "$line"; then
-    [ -n "$status_override" ] || [ "$unconfirmed" = 1 ] ||
-      fm_pending_reply_set "$rec" parent_status_scan_signature "$signature" || return 1
     case "$phase" in
-      awaiting_report|delivery_unknown|recovery_sending|recovery_sent|recovery_failed|recovery_unknown|escalated) ;;
+      awaiting_report|delivery_unknown|recovery_sending|recovery_sent|recovery_failed|recovery_unknown|escalated|acknowledged) ;;
       *) return 1 ;;
     esac
     if [ -z "$delivered" ]; then
       fm_pending_reply_mark_delivered "$state" "$corr" "$now" || return 1
       rm -f "$marker" 2>/dev/null || true
     fi
-    fm_pending_reply_set "$rec" phase acknowledged || return 1
+    [ "$phase" = acknowledged ] || fm_pending_reply_set "$rec" phase acknowledged || return 1
+    [ -n "$status_override" ] || [ "$unconfirmed" = 1 ] ||
+      fm_pending_reply_set "$rec" parent_status_scan_signature "$signature" || return 1
     return 1
   fi
   via=$(fm_pending_reply_resolve_via_of_line "$line")

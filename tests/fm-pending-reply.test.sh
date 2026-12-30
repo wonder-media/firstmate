@@ -179,12 +179,24 @@ test_acknowledgement_keeps_the_whole_ask_open_until_a_result() {
   fm_pending_reply_mark_delivered "$state" "$corr"
   status="$state/hibit.status"
   printf 'working [corr=%s]: received, on it\n' "$corr" > "$status"
+  (
+    eval "_orig_$(declare -f fm_pending_reply_set)"
+    fm_pending_reply_set() {
+      [ "$2" != phase ] || [ "$3" != acknowledged ] || return 1
+      _orig_fm_pending_reply_set "$@"
+    }
+    fm_pending_reply_try_resolve "$state" "$corr" || true
+  )
+  [ "$(phase_of "$state" "$corr")" = awaiting_report ] || fail "phase failure fixture did not fire"
   if fm_pending_reply_try_resolve "$state" "$corr"; then
     fail "an acknowledgement resolved the request"
   fi
   [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "phase should be acknowledged"
   fm_pending_reply_task_has_open "$state" hibit || fail "an acknowledged request must stay open"
+  printf 'paused [corr=%s]: waiting\n' "$corr" >> "$status"
   fm_pending_reply_tick "$state"
+  [ "$(fm_pending_reply_get "$rec" parent_status_scan_signature)" = "$(fm_pending_reply_file_signature "$status")" ] \
+    || fail "repeat acknowledgement did not refresh the scan signature"
   [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "the tick moved an acknowledged request"
   export FM_PENDING_REPLY_NOW=9000
   fm_pending_reply_mark_turn_completed "$state" "$corr" request

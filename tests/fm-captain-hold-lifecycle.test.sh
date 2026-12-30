@@ -2824,6 +2824,25 @@ test_board_answer_reaches_the_keyed_answer_intake
 test_chat_channel_feeds_the_same_keyed_answer_intake
 test_origin_slug_validation_precedes_path_construction
 test_status_resolution_over_an_open_hold_is_signalled
+test_numeric_mate_hold_ids_stay_distinct() {
+  local home mate out id
+  home=$(make_home numeric-main)
+  mate=$(make_home numeric-owner)
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  for id in 001 1; do
+    tasks_in "$mate" add "$id" "Choose route $id" >/dev/null || fail "create $id"
+    tasks_in "$mate" hold "$id" --reason "choose" --kind captain >/dev/null || fail "hold $id"
+  done
+  printf 'needs-decision [key=captain-hold-001-2]: choose\n' > "$home/state/mate.status"
+  out=$(run_captain "$home" diverged)
+  [ "$out" = "1	mate	-	Choose route 1" ] || fail "001 hid the missing copy for 1: $out"
+  printf 'resolved [key=captain-hold-1-1]: closed\n' >> "$home/state/mate.status"
+  out=$(run_captain "$home" diverged)
+  [ "$out" = "1	mate	captain-hold-1-1	Choose route 1" ] || fail "distinct occurrences merged: $out"
+  pass "mate hold IDs preserve leading zeros"
+}
+
+test_numeric_mate_hold_ids_stay_distinct
 test_closed_copy_of_a_secondmate_hold_is_signalled_while_the_mate_holds_it() {
   local home mate out drain id=sample-mate-call
   home=$(make_home mate-copy-main)

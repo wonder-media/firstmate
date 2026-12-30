@@ -2328,9 +2328,9 @@ EOF
 # "<id>\t<title>" for every captain-held, unfinished row of one backlog.
 captain_held_rows() {  # <data-dir>
   fm_backlog_row_list "$1" --fields hold_kind --limit 10000 2>/dev/null | awk -F, '
-    /^  [A-Za-z0-9._-]+,/ && $NF == "captain" && $2 != "done" {
+    /^  ([A-Za-z0-9._-]+|"[A-Za-z0-9._-]+"),/ && $NF == "captain" && $2 != "done" {
       id = $1
-      sub(/^ +/, "", id)
+      gsub(/^ +"?|"$/, "", id)
       title = $0
       sub(/^[^,]*,[^,]*,[^,]*,[^,]*,/, "", title)
       sub(/,captain$/, "", title)
@@ -2366,7 +2366,7 @@ command_diverged_mates() {
         {
           n = $1; sub(/.*-/, "", n)
           if (n !~ /^[0-9]+$/) next
-          id = $1; sub(/^captain-hold-/, "", id); sub(/-[0-9]+$/, "", id)
+          id = $1; sub(/-[0-9]+$/, "", id)
           if (!(id in top) || n + 0 >= top[id]) { top[id] = n + 0; key[id] = $1; verb[id] = $2 }
         }
         END { for (id in top) print id "\t" key[id] "\t" verb[id] }
@@ -2374,7 +2374,7 @@ command_diverged_mates() {
     rows=$(captain_held_rows "$home/data") || continue
     while IFS=$'\t' read -r id title; do
       [ -n "$id" ] || continue
-      key=$(printf '%s\n' "$copies" | awk -F'\t' -v id="$id" '$1 == id { print $2, $3; exit }')
+      key=$(printf '%s\n' "$copies" | awk -F'\t' -v id="captain-hold-$id" '$1 == id { print $2, $3; exit }')
       case "$key" in
         *" needs-decision"|*" blocked") continue ;;
         *" $resolve") key=${key% *} ;;
@@ -2394,9 +2394,9 @@ open_task_ids() {
   local data
   data=$(fm_backlog_data_absolute "$DATA") || return 1
   fm_backlog_row_list "$data" 2>/dev/null | awk -F, '
-    /^  [A-Za-z0-9._-]+,/ {
+    /^  ([A-Za-z0-9._-]+|"[A-Za-z0-9._-]+"),/ {
       id = $1
-      sub(/^ +/, "", id)
+      gsub(/^ +"?|"$/, "", id)
       if ($2 != "done") print id
     }
   '
