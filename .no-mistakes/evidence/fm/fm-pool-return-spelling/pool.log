@@ -1,0 +1,45 @@
+{run-worktree}/.poolcheck/fm-lab.R2qE0P/lab
+🌳 Setting up worktree...
+🌳 Leased worktree at ~/link/.treehouse/project-6ee4cc/1/project. Run 'treehouse return ~/link/.treehouse/project-6ee4cc/1/project' to release it.
+🌳 Setting up worktree...
+🌳 Leased worktree at ~/link/.treehouse/project-6ee4cc/2/project. Run 'treehouse return ~/link/.treehouse/project-6ee4cc/2/project' to release it.
+{"path":"{run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/1/project","lease_holder":"other"}
+{"path":"{run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/2/project","lease_holder":"task-x1"}
+task path {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project
+--- both
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no live watcher process holds this home lock (last beat: 2s ago).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  repair missing watcher supervision with a foreground checkpoint: bin/fm-watch-checkpoint.sh --seconds 300.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+error: not running treehouse on {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project: {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/treehouse-state.json records it under two spellings ({run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/2/project and {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project); repair the pool record first
+error: treehouse return failed for worktree {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project; teardown aborted
+teardown exit 1
+pool unchanged, task and checkout retained
+--- absent
+WARNING: watcher still down (same stale episode; last beat: 6s ago, grace 300s) - full banner already printed this episode.
+error: not running treehouse on {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project: cannot read the pool record {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/treehouse-state.json
+error: treehouse return failed for worktree {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project; teardown aborted
+teardown exit 1
+pool unchanged, task and checkout retained
+--- unknown
+WARNING: watcher still down (same stale episode; last beat: 11s ago, grace 300s) - full banner already printed this episode.
+error: not running treehouse on {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project: {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/treehouse-state.json has no record of it
+error: treehouse return failed for worktree {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project; teardown aborted
+teardown exit 1
+pool unchanged, task and checkout retained
+--- success
+WARNING: watcher still down (same stale episode; last beat: 16s ago, grace 300s) - full banner already printed this episode.
+🌳 Worktree returned to pool.
+teardown task-x1 complete (window firstmate:fm-task-x1, worktree {run-worktree}/.poolcheck/fm-lab.R2qE0P/physical/.treehouse/project-6ee4cc/2/project)
+Backlog: task-x1 just finished (this home keeps no markdown backlog at {run-worktree}/.poolcheck/fm-lab.R2qE0P/lab/data/backlog.md). Update {run-worktree}/.poolcheck/fm-lab.R2qE0P/lab/data/backlog.md - move task-x1 to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+teardown exit 0
+{"path":"{run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/1/project","lease_holder":"other"}
+{"path":"{run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/2/project","lease_holder":null}
+🌳 Setting up worktree...
+🌳 Leased worktree at ~/link/.treehouse/project-6ee4cc/2/project. Run 'treehouse return ~/link/.treehouse/project-6ee4cc/2/project' to release it.
+{"path":"{run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/1/project","lease_holder":"other"}
+{"path":"{run-worktree}/.poolcheck/fm-lab.R2qE0P/link/.treehouse/project-6ee4cc/2/project","lease_holder":"next"}
+true
