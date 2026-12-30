@@ -2125,17 +2125,26 @@ EOF
   pass "forced secondmate teardown refuses duplicated descendant pool slots"
 }
 
-test_secondmate_force_teardown_preserves_child_on_unproven_lock() {
+# <refusal: lock|spelling> - why the child's return is refused. Either way the
+# child worktree must never reach the raw-removal fallback.
+run_child_return_refusal_case() {
+  local refusal=$1
   local home subhome childproj childwt fakebin log err rc lock
-  home="$TMP_ROOT/force-lock-home"
-  subhome="$TMP_ROOT/force-lock-subhome"
+  home="$TMP_ROOT/$refusal-home"
+  subhome="$TMP_ROOT/$refusal-subhome"
   childproj="$subhome/projects/alpha"
-  childwt="$TMP_ROOT/force-lock-child-pool/1/alpha"
-  err="$TMP_ROOT/force-lock-child.err"
+  childwt="$TMP_ROOT/$refusal-child-pool/1/alpha"
+  err="$TMP_ROOT/$refusal-child.err"
   mkdir -p "$home/state" "$home/data" "$subhome/state" "$(dirname "$childwt")"
-  fm_git_worktree "$childproj" "$childwt" force-child-lock
+  fm_git_worktree "$childproj" "$childwt" "force-child-$refusal"
   printf '{"worktrees":[{"name":"1","path":"%s"}]}\n' "$childwt" \
-    > "$TMP_ROOT/force-lock-child-pool/treehouse-state.json"
+    > "$TMP_ROOT/$refusal-child-pool/treehouse-state.json"
+  if [ "$refusal" = spelling ]; then
+    ln -s "$TMP_ROOT/$refusal-child-pool" "$TMP_ROOT/$refusal-child-pool-link"
+    printf '{"worktrees":[{"name":"1","path":"%s"},{"name":"1","path":"%s"}]}\n' \
+      "$childwt" "$TMP_ROOT/$refusal-child-pool-link/1/alpha" \
+      > "$TMP_ROOT/$refusal-child-pool/treehouse-state.json"
+  fi
   printf 'domain\n' > "$subhome/.fm-secondmate-home"
   cat > "$home/state/domain.meta" <<EOF
 window=firstmate:fm-domain
@@ -2158,8 +2167,8 @@ kind=ship
 mode=no-mistakes
 yolo=off
 EOF
-  fakebin=$(make_fake_tmux "$TMP_ROOT/force-lock-child-fake")
-  log="$TMP_ROOT/force-lock-child-fake/tmux.log"
+  fakebin=$(make_fake_tmux "$TMP_ROOT/$refusal-child-fake")
+  log="$TMP_ROOT/$refusal-child-fake/tmux.log"
   cat > "$fakebin/treehouse" <<'SH'
 #!/usr/bin/env bash
 set -u
@@ -2193,23 +2202,38 @@ SH
   chmod +x "$fakebin/treehouse" "$fakebin/lsof"
   lock=$(git -C "$childwt" rev-parse --git-path index.lock)
   mkdir -p "$(dirname "$lock")"
-  : > "$lock"
-  touch -t 200001010000 "$lock"
+  if [ "$refusal" = lock ]; then
+    : > "$lock"
+    touch -t 200001010000 "$lock"
+  fi
 
   set +e
-  PATH="$fakebin:$PATH" FM_HOME="$home" FM_FAKE_TMUX_LOG="$log" FM_FAKE_TMUX_CAPTURE="$TMP_ROOT/force-lock-child-fake/pane.txt" \
+  PATH="$fakebin:$PATH" FM_HOME="$home" FM_FAKE_TMUX_LOG="$log" FM_FAKE_TMUX_CAPTURE="$TMP_ROOT/$refusal-child-fake/pane.txt" \
     FM_STALE_WORKTREE_LOCK_RETRY_WAIT_SECS=0 FM_STALE_WORKTREE_LOCK_AGE_SECS=1 \
     "$ROOT/bin/fm-teardown.sh" domain --force >/dev/null 2>"$err"
   rc=$?
   set -e
 
-  [ "$rc" -ne 0 ] || fail "force teardown succeeded after child treehouse refused an unproven lock"
-  [ -d "$childwt" ] || fail "force teardown raw-removed child worktree after unproven lock refusal"
-  [ -e "$lock" ] || fail "force teardown removed unproven child index.lock"
-  [ -d "$subhome" ] || fail "force teardown removed subhome after child lock refusal"
-  [ -e "$subhome/state/child.meta" ] || fail "force teardown cleared child meta after child lock refusal"
-  grep -F 'not provably stale' "$err" >/dev/null || fail "force teardown did not explain unproven child lock refusal"
-  pass "secondmate force teardown preserves child worktree after unproven lock refusal"
+  [ "$rc" -ne 0 ] || fail "force teardown succeeded despite a refused child return ($refusal)"
+  [ -d "$childwt" ] || fail "force teardown raw-removed child worktree after a refused return ($refusal)"
+  [ -d "$subhome" ] || fail "force teardown removed subhome after a refused child return ($refusal)"
+  [ -e "$subhome/state/child.meta" ] || fail "force teardown cleared child meta after a refused child return ($refusal)"
+  if [ "$refusal" = lock ]; then
+    [ -e "$lock" ] || fail "force teardown removed unproven child index.lock"
+    grep -F 'not provably stale' "$err" >/dev/null || fail "force teardown did not explain unproven child lock refusal"
+  else
+    grep -F 'two spellings' "$err" >/dev/null || fail "force teardown did not explain the spelling refusal"
+    grep -F 'treehouse return' "$log" >/dev/null && fail "force teardown ran treehouse return despite the spelling refusal"
+  fi
+  pass "secondmate force teardown preserves child worktree after a refused return ($refusal)"
+}
+
+test_secondmate_force_teardown_preserves_child_on_unproven_lock() {
+  run_child_return_refusal_case lock
+}
+
+test_secondmate_force_teardown_preserves_child_recorded_twice() {
+  run_child_return_refusal_case spelling
 }
 
 test_secondmate_force_teardown_allows_non_state_operational_dir_symlinks_inside_home() {
@@ -3187,6 +3211,7 @@ test_secondmate_teardown_removes_plain_clone_home_without_treehouse_return
 test_secondmate_force_teardown_discards_child_work
 test_secondmate_force_teardown_refuses_duplicated_child_slot
 test_secondmate_force_teardown_preserves_child_on_unproven_lock
+test_secondmate_force_teardown_preserves_child_recorded_twice
 test_secondmate_force_teardown_allows_non_state_operational_dir_symlinks_inside_home
 test_secondmate_force_teardown_refuses_operational_dir_symlink_outside_home
 test_secondmate_teardown_refuses_registered_nested_home

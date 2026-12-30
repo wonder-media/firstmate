@@ -1987,7 +1987,8 @@ spawn_abort_cleanup() {
       || { [ "$T3CODE_CLAUDE_CHANNEL_WRITTEN" = 1 ] && [ -e "$WT/CLAUDE.local.md" ]; }; then
       echo "warning: could not remove the T3 environment files this spawn wrote into $WT for $ID, so it stays leased; remove them, then run 'treehouse return --force $WT' from $PROJ_ABS" >&2
     else
-      (cd "$PROJ_ABS" && treehouse return --force "$WT") >/dev/null 2>&1 \
+      { recorded_wt=$(fm_treehouse_recorded_path "$WT") &&
+        (cd "$PROJ_ABS" && treehouse return --force "$recorded_wt") >/dev/null 2>&1; } \
         || echo "warning: could not return the leased worktree $WT for $ID; run 'treehouse return --force $WT' from $PROJ_ABS" >&2
     fi
   fi
@@ -2061,7 +2062,8 @@ spawn_abort_cleanup() {
     if [ "$SPAWN_LAUNCH_SENT" = 0 ] && [ "$SPAWN_ENDPOINT_CLOSED" = 1 ] && fm_backend_herdr_endpoint_confirmed_gone "${T:-}" &&
       herdr_slot_status=$(git -C "$WT" status --porcelain --untracked-files=all 2>/dev/null) &&
       [ -z "$herdr_slot_status" ] &&
-      (cd "$PROJ_ABS" && treehouse return --force "$WT") >/dev/null 2>&1; then
+      recorded_wt=$(fm_treehouse_recorded_path "$WT") &&
+      (cd "$PROJ_ABS" && treehouse return --force "$recorded_wt") >/dev/null 2>&1; then
       :
     else
       echo "warning: the worktree $WT stays leased to $ID after the failed spawn; once inspected, run 'treehouse return --force $WT' from $PROJ_ABS" >&2
@@ -2078,7 +2080,8 @@ spawn_abort_cleanup() {
       [ "$SPAWN_LAUNCH_SENT" = 0 ] &&
       hc_slot_status=$(git -C "$WT" status --porcelain --untracked-files=all 2>/dev/null) &&
       [ -z "$hc_slot_status" ] &&
-      (cd "$PROJ_ABS" && spawn_treehouse return --force "$WT") >/dev/null 2>&1; then
+      recorded_wt=$(fm_treehouse_recorded_path "$WT") &&
+      (cd "$PROJ_ABS" && spawn_treehouse return --force "$recorded_wt") >/dev/null 2>&1; then
       SPAWN_ENDPOINT_CLOSED=1
     else
       echo "warning: $WT stays leased to $ID after the failed spawn; inspect the copy and close any kept terminal for $W before returning the slot" >&2

@@ -2222,6 +2222,56 @@ EOF
   pass "ship copy with a nested clone is refused and its bytes stay"
 }
 
+# A pool reached through a link has two spellings per folder; only the recorded
+# one may reach treehouse, and a record holding both is refused.
+run_pool_spelling_case() {  # <name> <record: one|both>
+  local case_dir=$TMP_ROOT record=$2 wt link rc
+  case_dir=$(make_case "$1")
+  wt=$(move_case_to_pool_slot "$case_dir" 1)
+  ln -s "$case_dir/pool" "$case_dir/pool-link"
+  link="$case_dir/pool-link/1/repo"
+  if [ "$record" = one ]; then
+    printf '{"worktrees":[{"name":"1","path":"%s"}]}\n' "$link" > "$case_dir/pool/treehouse-state.json"
+  else
+    printf '{"worktrees":[{"name":"1","path":"%s"},{"name":"1","path":"%s"}]}\n' "$link" "$wt" \
+      > "$case_dir/pool/treehouse-state.json"
+  fi
+  write_meta "$case_dir" no-mistakes scout "$wt"
+  prepare_scout_teardown "$case_dir"
+  cat > "$case_dir/fakebin/treehouse" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$case_dir/treehouse.log"
+exit 0
+EOF
+  chmod +x "$case_dir/fakebin/treehouse"
+
+  set +e
+  FM_HOME="$case_dir" run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr"
+  rc=$?
+  set -e
+
+  if [ "$record" = one ]; then
+    expect_code 0 "$rc" "$1: teardown should succeed"
+    assert_grep "return --force $link" "$case_dir/treehouse.log" "$1: return did not use the recorded spelling"
+  else
+    expect_code 1 "$rc" "$1: teardown should refuse"
+    assert_grep "two spellings" "$case_dir/stderr" "$1: refusal did not say why"
+    assert_absent "$case_dir/treehouse.log" "$1: treehouse ran despite the refusal"
+    assert_present "$wt" "$1: refusal removed the worktree"
+    assert_present "$case_dir/state/task-x1.meta" "$1: refusal dropped the task record"
+  fi
+}
+
+test_return_uses_the_recorded_pool_spelling() {
+  run_pool_spelling_case pool-spelling-recorded one
+  pass "return passes the folder as the pool records it, not as the task records it"
+}
+
+test_return_refuses_a_folder_recorded_twice() {
+  run_pool_spelling_case pool-spelling-twice both
+  pass "return is refused for a folder the pool records under two spellings"
+}
+
 test_dirty_return_warns_which_slot_was_lost() {
   local case_dir wt rc
   case_dir=$(make_case dirty-return)
@@ -6904,6 +6954,8 @@ test_tracked_edit_refusal_diagnostic
 test_mixed_refusal_diagnostic
 test_scout_nested_clone_returns_with_no_untracked_entries
 test_ship_nested_clone_is_refused_and_bytes_stay
+test_return_uses_the_recorded_pool_spelling
+test_return_refuses_a_folder_recorded_twice
 test_dirty_return_warns_which_slot_was_lost
 test_dirty_return_warns_even_when_a_later_step_refuses
 test_forced_secondmate_child_scout_nested_clone_returns_clean
