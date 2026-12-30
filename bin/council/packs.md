@@ -16,7 +16,7 @@ In packet reviews, the packet/proposal inputs and output rules below replace sin
 
 For software, use the five existing role files as lenses with the [software rubric](rubric.md), plus the [common supplement](review-supplement.md).
 For deal and marketing, use [rubric-neutral.md](rubric-neutral.md) and the role files named by `packs.<pack>.required_lenses`.
-A lens is a role file, a seat is one counted report: paste every lens in the pool into each seat's instructions, never count lenses as separate reports.
+A lens is a role file, a seat is one counted report: paste every lens in the seat’s eligible pool into that seat's instructions, never count lenses as separate reports.
 Resolve `--seats` against the selected pack's seats, plus optional `advisory`; software uses the top-level mapping.
 Each pack seat's `rule` names a dispatch rule, not a concrete profile.
 
@@ -53,15 +53,17 @@ For other document sets, select proposal-only output at intake when the document
 
 The lens pool for software is architect, empiricist, economist and security, plus ux when the plan changes a captain-facing surface or the ux seat is selected.
 The lens pool for deal and marketing is that pack's `required_lenses`.
-Every counted seat reads the whole reviewed input against every lens in the pool and deep-dives exactly one assigned lens.
+Before each assignment, including replacements, derive each seat’s eligible pool from its resolved family and the document exclusions below.
+Every counted seat reads the whole input against all eligible checklists and deep-dives exactly one eligible lens. Scope counterparty instructions to eligible documents only and omit the checklist entirely when none qualify.
 No seat is typecast to a lens, and a report never counts per lens.
-In round 1, a software seat deep-dives the lens matching its name, and pack seats take `required_lenses` in listed order, so list the highest-stakes lenses first.
+For a new or changed research brief, first reserve one counted deep dive for verification (software empiricist, deal fact-check, marketing measurement). Respect rotation and prefer the matching seat in round 1 when present.
+Fill remaining round-1 assignments by matching software seat names or taking pack lenses in listed order, skipping excluded and already assigned lenses while distinct assignments are possible.
 In each later round, give every seat a different lens from its previous one, preferring a lens its actual provider family has not yet deep-dived, then the lens with the fewest deep dives overall.
-Put seats on different lenses while the pool is large enough.
+Use distinct lenses whenever eligibility permits. Keep the verify assignment on a replacement for a required verifier.
 The aim is that over successive rounds every provider family deep-dives every lens.
-When a round supplies a new or changed research brief, include the verify lens (software empiricist, deal fact-check, marketing measurement) among its deep dives.
+After replacements, require a valid counted verify report documenting the primary-source sample for each new or changed brief. Missing audit coverage makes the round incomplete even with three other valid reports.
 Log each round's seat, family and lens assignments, and any rotation that was impossible with its reason, such as too few rounds, an author exclusion or an unavailable profile.
-An impossible rotation does not make a round incomplete.
+An impossible rotation alone does not make a round incomplete.
 No advisory-only lens satisfies counted coverage.
 
 ## Family coverage
@@ -72,20 +74,20 @@ Record planner model/family and document drafter families, including unknowns wi
 Require at least three distinct counted seats and three provider families, with no family owning more than half of valid counted reports.
 `caps.minimum_provider_families` may require more than three and `caps.max_family_share` may be stricter than 0.5, never weaker.
 A seat may share the planner's family only when the captain explicitly names it for that run; log the authorization without inventing it.
-A known document-author family cannot hold that document's counterparty lens: its seat never takes that deep dive and its checklist omits it.
-Unknown authorship must be disclosed and verified before assigning that lens.
+Exclude counterparty review of a document and its proposed changes from every seat in its author family, including checklist, deep dive and prior-row rechecks. Reject reports that violate this scope.
+Disclose unknown authorship and withhold counterparty work on that document until verified.
 Missing family coverage makes stop-checklist item 1 `incomplete`, even with three reports.
 Name missing families and unavailable profiles; do not silently concentrate, substitute a model, or count an advisory report to meet the rule.
 If a full assignment cannot resolve, deliver the available inventory as incomplete or request a concrete roster correction through the normal decision path.
 
-Keep stable logical seat ids and their original finding rows: a new family filling a seat inherits only that seat's own sanitized rows and dispositions, never rows belonging to another seat.
+Keep stable logical seat ids and their original finding rows: a new family filling a seat inherits only that seat's own eligible sanitized rows and dispositions, never rows belonging to another seat.
 A lens rotation changes the deep dive, not finding ownership; the seat still rechecks its own rows.
 Do not add reports or another rebuttal step for rotation, and preserve the reassert-once rule.
 
 ## Caps and advisory promotion
 
-Every counted single software-plan report is capped at 3000 words, covering the open read and the deep dive, with a 15-minute attempt deadline.
-Document sets use `caps.document_set_review_words` within 3000-4000 and `caps.document_set_deadline_minutes` within 15-25, defaulting to 4000 and 25 in the example.
+Use one word cap for all counted reports and replacements regardless of lens. For a single plan use `caps.review_words` (default and maximum 3000, lower caps such as 2000 remain valid) with a 15-minute attempt deadline.
+Document sets use `caps.document_set_review_words` within 2000-4000 and `caps.document_set_deadline_minutes` within 15-25, defaulting to 4000 and 25 in the example.
 Apply the selected deadline to a replacement too; the quiet-seat check and one-replacement limit remain unchanged.
 The advisory cap remains 1000 words.
 

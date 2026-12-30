@@ -1,6 +1,6 @@
 # Council domain-neutral rubric
 
-Paste these common clauses, one round variant, the [common supplement](review-supplement.md), and every lens in the pack's pool into each seat's scout instructions.
+Paste these common clauses, one round variant, the [common supplement](review-supplement.md), and every lens in the seat’s eligible pool into that seat's scout instructions. Fill in document restrictions before dispatch.
 Replace placeholders and retain the normal scout isolation, status, report and decision-inventory contract.
 The [council skill](../../.agents/skills/council/SKILL.md) owns finding states and admissibility.
 For advisory use, embed inputs and replace filesystem/report-writing instructions with a direct Markdown response.
@@ -25,7 +25,7 @@ Deal analysis is review input, not legal advice or sign-off.
 
 ## Counted-seat lens clauses: paste every round, counted seats only
 
-Open read: review the whole frozen input and current proposal against every lens checklist pasted below: {lens-pool}.
+Open read: review the whole frozen input and current proposal against each supplied checklist within its stated document scope: {lens-pool}.
 Deep dive: your assigned lens this round is {deep-dive-lens}; work through every section of its checklist in depth and rank findings within them.
 Your seat name is only a stable id; do not favor or skip a lens because of it.
 Report each other lens under its own heading, writing `none found` when it yields nothing.
@@ -40,7 +40,7 @@ Write a five-line verdict (soundness, biggest risk, highest-value change), ranke
 ## Round 2+
 
 Read every frozen document and current proposal again; check {change-set-or-none} closely for regressions.
-Prior rows and dispositions belonging only to this logical seat: {sanitized-own-rows-and-reasons}.
+Eligible prior rows and dispositions belonging only to this logical seat: {sanitized-own-rows-and-reasons}.
 Reuse ids, retaining original severity even on unchanged text; an undone accepted fix reopens its original id.
 A new id may be must anywhere in the reviewed input, changed or not, when it cites evidence and names the concrete harm; name the accepted id when a change regressed it.
 Reassert a rejected own finding once with evidence under its existing id, never a new id to evade the limit.

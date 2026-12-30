@@ -7,7 +7,7 @@ Planner: {name and authoritative home}; model/provider family: {actual model/fam
 Domain pack: {software/deal/marketing}; input/output type: {plan/packet/proposal}; research tier: {none/light/deep}.
 Document authors and model/provider families: {manifest anchors or unknown with reasons}.
 Planner-family seat exception: {captain authorization for this run or none}; data-sharing permission: {record reference}.
-Selected roster: {counted seats and advisory}; check-in round: {1-6}; lens pool: {lenses}.
+Selected roster: {counted seats and advisory}; explicit round stop: {N or none}; counted word cap: {words}; eligible lenses: {by seat and document}.
 Times use {timezone/UTC offset} and full dates; missing evidence is `unknown: {reason}`, never a guessed value.
 
 ## Versions
@@ -58,7 +58,7 @@ Use original report times, not archive-copy times; when a replacement fails with
 
 | after round | why due | question | answer in the person's words | hold key |
 |---|---|---|---|---|
-| {n} | {check-in round or two quiet rounds with an outstanding must} | {question} | {answer or pending} | {key or -} |
+| {n} | six-round check-in | {question} | {answer or pending} | {key or -} |
 
 ## Terminal delivery
 

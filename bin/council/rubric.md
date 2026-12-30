@@ -32,7 +32,7 @@ Open read: review the whole plan against every lens checklist pasted below: {len
 Deep dive: your assigned lens this round is {deep-dive-lens}; work through every section of its checklist in depth and rank findings within them.
 Your seat name is only a stable id; do not favor or skip a lens because of it.
 Report each other lens under its own heading, writing `none found` when it yields nothing.
-Keep the whole report, open read and deep dive together, within 3000 words; give roughly half to the deep dive.
+Keep the whole report, open read and deep dive together, within {selected-word-cap} words; give roughly half to the deep dive.
 The advisory prompt omits these clauses and keeps its role's sections and 1000-word cap.
 
 ## Round 1 variant: paste for the initial review

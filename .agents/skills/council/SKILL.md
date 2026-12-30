@@ -40,9 +40,9 @@ Load [harness-adapters](../harness-adapters/SKILL.md) before dispatch; for a mat
 Pass the resolved concrete profile through the ordinary spawn path; never use an unverified harness for a counted seat.
 Missing or malformed roster/rule configuration is reported for correction, not silently replaced with guessed models.
 `--seats` selects a comma-separated roster from the selected pack (software: architect, empiricist, economist, security, ux), plus advisory; retain at least three distinct counted seats.
-There is no round cap; the stop checklist decides when to stop, and the check-in round (default 6) is where the person running the review says whether to continue.
-`--max-rounds N` sets this run's check-in round and may lower the configured one, never raise it; require an integer from 1 through 6.
-Every counted single software-plan report is capped at 3000 words, covering both the open read and the deep dive, with mandatory evidence citations; document-set caps are selected at intake under the domain procedure.
+There is no default round cap. Ignore legacy roster `caps.max_rounds`. If review would continue, pause after round 6 and every six rounds thereafter.
+`--max-rounds N` sets an earlier hard stop for this run only (integer 1 through 5).
+Select one counted report word cap at intake under the domain procedure. It covers the open read and deep dive together, including evidence citations, across all lenses and replacements.
 
 ## Finding-state model
 
@@ -56,12 +56,12 @@ When a counted seat raises as must an issue that so far carried only should or n
 | open | Raised, no disposition yet; an acceptance awaiting application remains outstanding here |
 | accepted-applied | Planner changed the plan and recorded the applied anchor; closed unless a later version undoes the change, which reopens the same id with a reason |
 | rejected | Closed by the planner's documented judgment; the originating seat sees the rejection in its own rows if another round runs and may reassert it once |
-| contested | A reasserted rejection, still closed; preserve both positions and list every contested must by id in delivery |
+| contested | A reasserted rejection. Preserve both positions and deliver contested musts as unresolved by id |
 | deferred | Outstanding with an owner and destination, such as a follow-up item or later phase; a deferred must stays outstanding until the captain removes the requirement |
 | captain-question | Registered as a decision hold with its key; outstanding until answered |
 
-**Outstanding must** = a must whose state is open, deferred, or captain-question, or an accepted must not yet applied.
-Rejected and accepted-applied are closed; a contested rejection is still closed.
+**Outstanding must** = a must whose state is open, deferred, contested, or captain-question, or an accepted must not yet applied.
+Rejected and accepted-applied are closed until reasserted or reopened respectively.
 Use effective tags for the outstanding-must calculation while retaining the original evidence.
 Independent agreement across provider families is recorded as added weight, never as a veto or an automatic tag change.
 Agreement is independent only between blind reports: a seat repeating its own supplied row and the advisory seat add no family.
@@ -78,7 +78,7 @@ A **quiet round** is a round with complete coverage and no new must.
 
 Keep council records under the plan's task directory, never in the target project.
 Freeze `plan-v1.md` with `## Non-negotiables` and `## Open choices` and record its full sha256 in `council/log.md`.
-Record the named planner, selected roster, check-in round, lens pool, and input paths before dispatch.
+Record the named planner, selected roster, optional run stop, word cap, eligible lens pools, and input paths before dispatch.
 Initialize the records from the [findings template](../../../bin/council/findings.template.md) and [log template](../../../bin/council/log.template.md).
 Frozen versions are immutable; revisions produce the next numbered version.
 Keep the review input free of peer reviews or findings, including embedded review summaries and linked paths that a seat would follow.
@@ -90,7 +90,7 @@ Follow [research.md](../../../bin/council/research.md) for the optional pre-phas
 ### 2. Round n: blind, parallel
 
 Use [bin/fm-brief.sh](../../../bin/fm-brief.sh) `--scout` to scaffold one brief per counted seat.
-For software, paste the common clauses and matching round variant from [rubric.md](../../../bin/council/rubric.md), the [common supplement](../../../bin/council/review-supplement.md), and every applicable role template as a lens checklist into its task section, naming that seat's one deep-dive lens for the round; other packs use the [neutral rubric](../../../bin/council/rubric-neutral.md) with all of the pack's lenses:
+For software, paste the common clauses and matching round variant from [rubric.md](../../../bin/council/rubric.md), the [common supplement](../../../bin/council/review-supplement.md), and every applicable role template as a lens checklist into its task section, naming that seat's one deep-dive lens for the round; other packs use the [neutral rubric](../../../bin/council/rubric-neutral.md) with each seat’s eligible lens checklists and assigned deep dive:
 
 - [Architect](../../../bin/council/roles/architect.md)
 - [Empiricist](../../../bin/council/roles/empiricist.md)
@@ -98,10 +98,10 @@ For software, paste the common clauses and matching round variant from [rubric.m
 - [Security](../../../bin/council/roles/security.md)
 - [UX](../../../bin/council/roles/ux.md)
 
-Fill the plan path, round, copied captain non-negotiables, seat name, deep-dive lens, and evidence inputs before spawning with [bin/fm-spawn.sh](../../../bin/fm-spawn.sh) `--scout`.
-Every counted seat receives the same frozen plan version by path, the non-negotiables, the same lens checklists, its deep-dive assignment, and repo read access from its own scout copy.
-For round 2+, also supply only that seat's own prior rows with dispositions and the change set: a unified diff when smaller than the plan, otherwise a list of changed sections.
-Every round's scope is the whole reviewed version against every applicable lens; the change set shows where to check for regressions.
+Fill the plan path, round, copied captain non-negotiables, seat name, eligible lens pool, selected word cap, deep-dive lens, and evidence inputs before spawning with [bin/fm-spawn.sh](../../../bin/fm-spawn.sh) `--scout`.
+Every counted seat receives the same frozen plan version by path, the non-negotiables, its eligible lens checklists, its deep-dive assignment, and repo read access from its own scout copy.
+For round 2+, also supply only that seat's own eligible prior rows with dispositions and the change set: a unified diff when smaller than the plan, otherwise a list of changed sections.
+Every round's scope is the whole reviewed version against every lens eligible for that seat and document; the change set shows where to check for regressions.
 Remove peer attributions and cross-references from the seat's disposition excerpt without losing its own issue or the planner's reason.
 Never send the shared findings table, another seat's report, or advisory findings to a counted seat.
 A new id may be must anywhere in the reviewed version, in any round, when it cites evidence and names the concrete harm; being on untouched text never demotes it.
@@ -109,9 +109,9 @@ A new id may be must anywhere in the reviewed version, in any round, when it cit
 Dispatch the seats in parallel and record each attempt's spawn time and selected attempt deadline (15 minutes for a single software plan).
 At minute 5, check a seat that has no status line using ordinary current-state supervision; a quiet seat is not by itself proof of failure.
 Use [bin/fm-send.sh](../../../bin/fm-send.sh) for necessary steering under its normal home and identity contract, preserving blindness.
-A seat that misses its deadline, returns a malformed report, or sees another seat's findings is invalid and is replaced once against exactly the same input, with the same selected attempt deadline in a fresh isolated copy.
+A seat that misses its deadline, returns a malformed report, or sees another seat's findings is invalid and is replaced once against the same frozen input, recalculating eligibility and assignment for the replacement under the domain procedure, with the same selected attempt deadline in a fresh isolated copy.
 One replacement total per seat per round covers all invalidity causes; it does not add a round.
-Validate report sections, an open-read entry for every applicable lens, the assigned deep dive, citations, word cap, and admissibility before counting a report.
+Validate report sections, open-read coverage of the actual family’s eligible pool, the assigned eligible deep dive, citations, selected word cap and admissibility before counting a report. Reject prohibited counterparty work or a missing required brief audit.
 Record failures and replacement links even when no report exists.
 After that replacement fails, proceed to collection and the incomplete check rather than retrying indefinitely.
 Keep the home's existing supervision wake path active while seats and any advisory process run.
@@ -147,16 +147,15 @@ Reconcile conflicting repository observations against the logged seat commits an
 
 Evaluate in this order after completing the inventory and merge:
 
-1. **incomplete** if fewer than three valid counted reports this round after the one replacement, or the domain procedure's family coverage fails.
+1. **incomplete** if fewer than three valid counted reports this round after the one replacement, or the domain procedure's family or mandatory brief audit coverage fails.
    Deliver the inventory anyway, even at a check-in round and even if no must is outstanding.
-2. **converged** if this round and the one before it are both quiet, every finding from every round has a disposition, no must is outstanding, and this round accepted no must, so the delivered version is the reviewed version apart from editorial edits and should/nice applications.
-3. **converged-with-applied-deltas** if this round and the one before it are both quiet, every finding has a disposition, no must is outstanding, and the only difference between the reviewed and delivered versions is the planner's application of this round's accepted items.
-   List those post-review changes by finding id; the captain approves them instead of another round.
-   The planner may instead run one more round when a delta is large or contested, after the check-in if one is due.
-4. **check in** if this round and the one before it are both quiet but a must is still outstanding, or the round number is a multiple of the check-in round (6, 12, and so on by default).
+2. **Stop after two consecutive quiet rounds.** Deliver **unresolved** if any must is outstanding or any finding lacks a disposition. List unresolved items by id, including contested musts with both positions.
+   Otherwise deliver **converged-with-applied-deltas** if this round applied a must, or **converged** for editorial edits, should/nice applications or no changes.
+   List post-review changes by finding id for captain approval in every case.
+3. **stopped-at-limit** if the explicit `--max-rounds` stop is reached.
+4. **check in** after rounds 6, 12, 18 and every sixth round thereafter.
    Pause and ask the person running the review whether to continue or stop, showing the new musts per round, the outstanding musts, and your recommendation.
    Register it like any captain question and dispatch no further round until that person answers; silence or the planner's own judgment is never a continue.
-   If the answer closes the last outstanding must, evaluate again from item 2.
    On continue, run the next round.
    On stop, the outcome is **stopped-at-check-in**: deliver the last version plus every unresolved and contested item with both positions.
 5. **next round** on the new version otherwise, applying step 2.
@@ -228,7 +227,7 @@ Host-specific harness verification and a separate ordinary scout assignment are 
 - Terminal outcome using the exact checklist label and its basis.
 - Post-review deltas by finding id, with applied anchors for captain approval.
 - Contested musts by id with both the seat's position and the planner's reason; say none when empty.
-- Every unresolved item and captain question, preserving the decision key in durable records and presenting the concrete choice in captain-facing language.
+- Every unresolved item and captain question by id, preserving the decision key in durable records and presenting the concrete choice in captain-facing language.
 
 ## Tabletop verification traces
 
@@ -244,7 +243,7 @@ Deliver the inventory even if its musts are all closed.
 
 Round 1 raises must R1-A1, and the planner applies it.
 Rounds 2 and 3 each raise no new must, with each seat on a different deep-dive lens from its previous round.
-After round 3 every finding has a disposition and no must is outstanding, so item 2 or 3 applies.
+After round 3 every finding has a disposition and no must is outstanding, so item 2 applies.
 Had round 3 raised a new must on untouched text, the count of quiet rounds would restart at zero and round 4 would follow.
 
 ### Check-in
@@ -259,12 +258,12 @@ On continue, round 7 runs and the next check-in is due at round 12.
 
 Round 1 raises new musts; the planner rejects every one with a documented reason and dispositions every should and nice.
 Round 1 is not quiet, so round 2 runs.
-Rounds 2 and 3 raise no new must, though a seat reasserts one rejection once; that id is contested but closed.
-Item 2 yields **converged**, even if reviewers disagree, and the delivery lists the contested must.
+Rounds 2 and 3 raise no new must, though a seat reasserts one rejection once; that id is contested and outstanding.
+Item 2 ends review as **unresolved** with the contested id and both positions.
 
 ### Deferred must
 
 Round 1 defers R1-E1 to a later phase with an owner and destination.
 That disposition does not remove the requirement: R1-E1 stays an outstanding must in later rounds, even on untouched text.
 Convergence fails until it is applied, rejected with a reason, or the captain removes the requirement through the recorded decision path.
-If rounds 2 and 3 are quiet while it remains deferred, item 4 asks whether to continue or stop, naming its owner, destination, and unresolved requirement.
+If rounds 2 and 3 are quiet while it remains deferred, item 2 ends review as **unresolved**. Deliver R1-E1 with its owner, destination and unresolved requirement.

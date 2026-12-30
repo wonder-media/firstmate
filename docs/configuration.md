@@ -2880,15 +2880,14 @@ This section owns the roster schema; the example supplies the concrete default v
 | `advisory.command_template` | Pinned direct CLI print command; `{prompt}` is one literal argument containing the self-contained prompt, never executable shell interpolation |
 | `advisory.rounds` | Round numbers that include the extra advisory seat; unlisted rounds run without it |
 | `advisory.word_cap` | Advisory response limit, bounded by the common review cap |
-| `advisory.note` | Optional operator note; the direct CLI cold read stays uncounted and receives no research brief |
 | `caps.max_rounds` | Check-in round, an integer from 1 through 6, default 6; not a round cap. The review pauses to ask at each multiple of it, and `--max-rounds` may lower it for one run |
-| `caps.minimum_counted_reports` | Required valid counted coverage under the skill's stop checklist |
+| `caps.review_words` | Common counted single-plan word limit including the deep dive, default and maximum 3000. Lower limits such as 2000 remain valid |
 | `caps.review_words` | Counted report limit for a single software plan, covering the open read and the deep dive |
 | `caps.seat_deadline_minutes`, `caps.no_status_check_minutes` | Per-attempt deadline and the early quiet-seat check |
 | `caps.replacements_per_seat_per_round` | Shared replacement allowance across all invalidity causes |
 | `caps.minimum_provider_families` | Minimum distinct provider families among valid counted reports, at least 3 |
 | `caps.max_family_share` | Maximum fraction of valid counted reports from one family, at most 0.5 |
-| `caps.document_set_review_words` | Document-set report limit, 3000-4000 words; the single-plan limit is separate |
+| `caps.document_set_review_words` | Common counted document-set report limit, 2000-4000 words; the single-plan limit is separate |
 | `caps.document_set_deadline_minutes` | Document-set attempt deadline, 15-25 minutes, also used for its replacement |
 | `research.budget_usd` | Finite, nonnegative JSON number required before paid research; whole-run USD cap, with validation and accounting owned by the [research procedure](../bin/council/research.md#spend-ledger) |
 | `research.max_deep_runs` | Nonnegative integer limiting high-effort submissions across the whole run; example 2, used only for explicit deep research |
@@ -2899,10 +2898,11 @@ This section owns the roster schema; the example supplies the concrete default v
 | `packs.<pack>.role_directory` | Repository-relative folder of that pack's Markdown lens files |
 | `packs.<pack>.seats` | Object mapping logical seat names to `{rule}`, naming a crew-dispatch rule; a seat has no fixed lens |
 | `packs.<pack>.default_roster` | Distinct logical counted seat names; advisory is separate |
-| `packs.<pack>.required_lenses` | Role-file stems forming the pack's lens pool, highest-stakes first; every counted seat reads all of them and deep-dives one per round |
+| `packs.<pack>.required_lenses` | Role-file stems forming the pack's lens pool, highest-stakes first; every counted seat checks all eligible lenses and deep-dives one per round. Apply document-author exclusions before assignment and reserve verification for new or changed briefs |
 
 The cap fields make the skill's limits explicit in the roster, not permission to relax them; reject configuration that conflicts with the skill.
-The retired `caps.economist_words`, `packs.<pack>.cross_family_lenses` and `packs.<pack>.seats.<seat>.lenses` fields are ignored when an older roster still carries them.
+Continuing reviews pause every six rounds. `--max-rounds N` sets a one-run stop before round 6.
+The retired `caps.max_rounds`, `caps.economist_words`, `packs.<pack>.cross_family_lenses` and `packs.<pack>.seats.<seat>.lenses` fields are ignored when an older roster still carries them.
 Invoke the advisory command using literal argument passing or proper shell quoting for the entire prompt; do not `eval` substituted prompt text.
 The seat mappings name rules, not models: harness, model, effort, and quota selection remain owned by [Crew dispatch profiles](#crew-dispatch-profiles-configcrew-dispatchjson).
 The example does not create live configuration or install those rules, and it does not verify the advisory CLI as a fleet harness.

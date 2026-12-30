@@ -15,7 +15,6 @@
     "note": "Domain-neutral cold read without the research brief; uncounted direct CLI output. Counted promotion requires agy verification on the running host and an ordinary scout dispatch."
   },
   "caps": {
-    "max_rounds": 6,
     "minimum_counted_reports": 3,
     "review_words": 3000,
     "seat_deadline_minutes": 15,
