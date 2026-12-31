@@ -1,0 +1,37 @@
+{run-worktree}/fm-lab.rttb4dl9
+$ bin/fm-wake-drain.sh
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+default done: inventory delivered
+
+$ bin/fm-wake-drain.sh
+(silent)
+$ bin/fm-wake-drain.sh
+STATUS OUTCOME BACKSTOP (newest captain-facing task event has no covering branch outcome):
+replay done: inventory delivered
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 53133.1798715617.eRT0ax
+
+$ bin/fm-wake-drain.sh
+UNHANDLED RESULTS (presented earlier, repeated until the WAKE_ACK_REQUIRED acknowledgement):
+replay done: inventory delivered
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 53133.1798715617.eRT0ax
+
+$ bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 53133.1798715617.eRT0ax
+(silent)
+$ bin/fm-wake-drain.sh
+(silent)
+$ bash -c set -e
+. bin/fm-pending-reply-lib.sh
+s=$FM_HOME/state
+c=$(fm_pending_reply_create "$FM_HOME" "$s" hibit "audit the ledger")
+fm_pending_reply_mark_delivered "$s" "$c"
+for token in "xcorr=$c" "corr=${c}ff" "corr=$c"; do
+ echo "done [$token]: ledger clean" >> "$s/hibit.status"
+ fm_pending_reply_try_resolve "$s" "$c" || :
+ phase=$(fm_pending_reply_get "$(fm_pending_reply_path "$s" "$c")" phase)
+ echo "$token -> $phase"
+ if [[ $token == "corr=$c" ]]; then [[ $phase == resolved ]]; else [[ $phase != resolved ]]; fi
+done
+xcorr=098083ae4e558498 -> awaiting_report
+corr=098083ae4e558498ff -> awaiting_report
+corr=098083ae4e558498 -> resolved
+

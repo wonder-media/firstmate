@@ -1,0 +1,66 @@
+{run-worktree}/fm-lab.j9f5rabz
+$ tasks-axi add audit Review inventory --kind scout --repo sample --start
+ok: added audit (scout, repo sample) -> In flight
+task:
+  id: audit
+  title: Review inventory
+  state: in_flight
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: scout
+  repo: sample
+  priority: "-"
+  created: 2026-12-31
+  closed: "-"
+  deps: none
+  links: none
+  body: ""
+help[2]:
+  - Run `tasks-axi done audit --pr <url>` when it ships
+  - Run `tasks-axi block audit --by <other>` to record a dependency
+
+$ bin/fm-captain-hold.sh hold audit --reason Choose warehouse
+audit
+
+$ bin/fm-captain-hold.sh hold audit-call --title Inventory decision --reason Choose shipment --repo sample --origin audit
+audit-call
+
+$ bin/fm-captain-hold.sh complete audit audit-call
+complete: audit captain-call inventory reviewed (audit-call)
+
+$ bin/fm-teardown.sh audit
+fm-gate-refuse: gate agent lifecycle permitted only against lab home {run-worktree}/fm-lab.j9f5rabz
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  repair missing watcher supervision with a foreground checkpoint: bin/fm-watch-checkpoint.sh --seconds 300.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+teardown audit complete (window none, worktree {run-worktree}/fm-lab.j9f5rabz/projects/missing-audit, legacy record accepted without spawn_gen: endpoint missing, incarnation legacy-20261231T111442Z-97212)
+Backlog: audit stays open in {run-worktree}/fm-lab.j9f5rabz/data/backlog.md, still held for the captain with its deliverable recorded. Relay the question and close it only with bin/fm-captain-hold.sh answer.
+
+$ tasks-axi show audit --full
+task:
+  id: audit
+  title: Review inventory data/audit/report.md
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: yes
+  hold_reason: "fm-hold-v1:Q2hvb3NlIHdhcmVob3VzZQ=="
+  hold_kind: captain
+  hold_until: "-"
+  kind: scout
+  repo: sample
+  priority: "-"
+  created: 2026-12-31
+  closed: "-"
+  deps: none
+  links: "report:data/audit/report.md"
+  body: "Captain hold set: 2026-12-31T11:14:36Z\n\nDeliverable of the finished work: report data/audit/report.md"
+
