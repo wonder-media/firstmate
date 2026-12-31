@@ -14,6 +14,17 @@ set -u
 TEARDOWN="$ROOT/bin/fm-teardown.sh"
 BEARINGS="$ROOT/bin/fm-bearings-snapshot.sh"
 TMP_ROOT=$(fm_test_tmproot fm-captain-hold-teardown)
+
+# A linked worktree listed in its pool record, as Treehouse leaves a slot:
+# teardown returns a slot only under the spelling that record holds.
+pool_worktree() {  # <repo> <worktree> <branch>
+  local record
+  fm_git_worktree "$@"
+  record="$(dirname "$(dirname "$2")")/treehouse-state.json"
+  [ -f "$record" ] || printf '{"worktrees":[]}\n' > "$record"
+  jq --arg p "$2" '.worktrees += [{path: $p}]' "$record" > "$record.tmp" \
+    && mv "$record.tmp" "$record"
+}
 TASKS_AXI_BIN=$(command -v tasks-axi || true)
 
 command -v jq >/dev/null 2>&1 || { echo "skip: jq not found"; exit 0; }
@@ -221,7 +232,7 @@ test_retained_row_artifacts_survive_captain_answers() {
   approved_pr="https://github.com/sample/sample/pull/23"
   repo="$home/projects/sample-approved"
   wt="$home/projects/$approved_id"
-  fm_git_worktree "$repo" "$wt" fm/approved-merge
+  pool_worktree "$repo" "$wt" fm/approved-merge
   tasks_in "$home" add "$approved_id" "Ship the approved pull request $approved_pr" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the approved merge fixture"
   fm_write_meta "$home/state/$approved_id.meta" \
@@ -244,7 +255,7 @@ test_retained_row_artifacts_survive_captain_answers() {
   local_id=sample-released-local
   local_repo="$home/projects/sample-local"
   local_wt="$home/projects/$local_id"
-  fm_git_worktree "$local_repo" "$local_wt" "fm/$local_id"
+  pool_worktree "$local_repo" "$local_wt" "fm/$local_id"
   printf 'landed locally\n' > "$local_wt/local.txt"
   git -C "$local_wt" add local.txt
   git -C "$local_wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -493,7 +504,7 @@ test_answer_before_cleanup_replay_notes_a_retained_gerrit_change() {
   id=sample-answer-before-replay-gerrit
   repo="$home/projects/sample"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" fm/answer-before-replay-gerrit
+  pool_worktree "$repo" "$wt" fm/answer-before-replay-gerrit
   tasks_in "$home" add "$id" "Ship the held Gerrit change" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the held Gerrit answer fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -738,7 +749,7 @@ test_teardown_retains_a_gerrit_captain_call_with_its_change_url() {
   id=sample-held-gerrit
   repo="$home/projects/sample"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" fm/held-gerrit
+  pool_worktree "$repo" "$wt" fm/held-gerrit
   tasks_in "$home" add "$id" "Ship the held Gerrit change" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the held Gerrit fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -789,7 +800,7 @@ test_merge_approval_releases_before_zero_done_retention() {
   printf '%s\n' 'backend = "markdown"' '' '[markdown]' \
     'path = "data/backlog.md"' 'archive = "data/done-archive.md"' \
     'done_keep = 0' > "$home/.tasks.toml"
-  fm_git_worktree "$repo" "$wt" fm/zero-retention-merge
+  pool_worktree "$repo" "$wt" fm/zero-retention-merge
   tasks_in "$home" add "$id" "Ship zero-retention merge $pr" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the zero-retention fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -831,7 +842,7 @@ test_pr_merge_entrypoint_refuses_a_captain_held_task() {
   pr=https://github.com/sample/sample/pull/31
   repo="$home/projects/sample-pr"
   wt="$home/projects/$pr_id"
-  fm_git_worktree "$repo" "$wt" "fm/$pr_id"
+  pool_worktree "$repo" "$wt" "fm/$pr_id"
   tasks_in "$home" add "$pr_id" "Ship the held pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the held PR fixture"
   fm_write_meta "$home/state/$pr_id.meta" \
@@ -863,7 +874,7 @@ test_local_merge_entrypoint_refuses_a_captain_held_task() {
   local_id=sample-held-local-entrypoint
   local_repo="$home/projects/sample-local"
   local_wt="$home/projects/$local_id"
-  fm_git_worktree "$local_repo" "$local_wt" "fm/$local_id"
+  pool_worktree "$local_repo" "$local_wt" "fm/$local_id"
   printf 'held local delivery\n' > "$local_wt/local.txt"
   git -C "$local_wt" add local.txt
   git -C "$local_wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -936,7 +947,7 @@ test_local_merge_entrypoint_separates_an_unreadable_record_from_an_absent_one() 
   id=sample-missing-local-authority
   repo="$home/projects/sample-local"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" "fm/$id"
+  pool_worktree "$repo" "$wt" "fm/$id"
   printf 'untracked local delivery\n' > "$wt/local.txt"
   git -C "$wt" add local.txt
   git -C "$wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -1050,7 +1061,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
   pr=https://github.com/sample/sample/pull/42
   old_repo="$home/projects/sample-reused-pr-old"
   old_wt="$home/projects/$id"
-  fm_git_worktree "$old_repo" "$old_wt" "fm/$id"
+  pool_worktree "$old_repo" "$old_wt" "fm/$id"
   tasks_in "$home" add "$id" "Ship the original pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the original PR task"
   fm_write_meta "$home/state/$id.meta" \
@@ -1106,7 +1117,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
 
   new_repo="$home/projects/sample-reused-pr-new"
   new_wt="$home/projects/reused-$id"
-  fm_git_worktree "$new_repo" "$new_wt" "fm/$id"
+  pool_worktree "$new_repo" "$new_wt" "fm/$id"
   tasks_in "$home" reopen "$id" >/dev/null || fail "could not reopen the reused PR task"
   fm_write_meta "$home/state/$id.meta" \
     "window=firstmate:fm-$id" "endpoint_task_id=$id" "worktree=$new_wt" \
@@ -1136,7 +1147,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
   local_id=sample-reused-local-incarnation
   local_old_repo="$local_home/projects/sample-reused-local-old"
   local_old_wt="$local_home/projects/$local_id"
-  fm_git_worktree "$local_old_repo" "$local_old_wt" "fm/$local_id"
+  pool_worktree "$local_old_repo" "$local_old_wt" "fm/$local_id"
   printf 'original local delivery\n' > "$local_old_wt/original.txt"
   git -C "$local_old_wt" add original.txt
   git -C "$local_old_wt" -c user.name='Firstmate Tests' \
@@ -1202,7 +1213,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
 
   local_new_repo="$local_home/projects/sample-reused-local-new"
   local_new_wt="$local_home/projects/reused-$local_id"
-  fm_git_worktree "$local_new_repo" "$local_new_wt" "fm/$local_id"
+  pool_worktree "$local_new_repo" "$local_new_wt" "fm/$local_id"
   printf 'replacement local delivery\n' > "$local_new_wt/replacement.txt"
   git -C "$local_new_wt" add replacement.txt
   git -C "$local_new_wt" -c user.name='Firstmate Tests' \
@@ -1247,7 +1258,7 @@ test_merge_entrypoints_serialize_forced_teardown_before_task_reads() {
   pr=https://github.com/sample/sample/pull/33
   repo="$home/projects/sample-pr-race"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" "fm/$id"
+  pool_worktree "$repo" "$wt" "fm/$id"
   tasks_in "$home" add "$id" "Ship the released pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the PR teardown-race fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -1320,7 +1331,7 @@ SH
   local_id=sample-teardown-race-local
   local_repo="$local_home/projects/sample-local-race"
   local_wt="$local_home/projects/$local_id"
-  fm_git_worktree "$local_repo" "$local_wt" "fm/$local_id"
+  pool_worktree "$local_repo" "$local_wt" "fm/$local_id"
   printf 'serialized local delivery\n' > "$local_wt/local.txt"
   git -C "$local_wt" add local.txt
   git -C "$local_wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -1416,7 +1427,7 @@ test_released_merge_passes_the_entrypoint_and_lands() {
   pr=https://github.com/sample/sample/pull/32
   repo="$home/projects/sample-released"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" "fm/$id"
+  pool_worktree "$repo" "$wt" "fm/$id"
   tasks_in "$home" add "$id" "Ship the approved pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the released merge fixture"
   fm_write_meta "$home/state/$id.meta" \

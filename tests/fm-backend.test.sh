@@ -1689,9 +1689,11 @@ test_teardown_conformance_old_vs_new() {
   git -C "$ROOT" show "$old_tmux_ref:bin/backends/tmux.sh" > "$old_bin/bin/backends/tmux.sh" \
     || { BASE_REF=$saved_base_ref; fail "could not materialize historical tmux adapter from $old_tmux_ref"; }
   BASE_REF=$saved_base_ref
-  proj="$TMP_ROOT/teardown-project"; wt="$TMP_ROOT/teardown-wt"
+  proj="$TMP_ROOT/teardown-project"; wt="$TMP_ROOT/teardown-pool/slot/wt"
   id="teardownconform1"
   fm_git_worktree "$proj" "$wt" "fm/$id"
+  # Teardown returns a pool slot under the spelling its pool record holds.
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$wt" > "$TMP_ROOT/teardown-pool/treehouse-state.json"
   fb=$(make_teardown_fakebin "$TMP_ROOT/teardown-fake")
 
   data="$TMP_ROOT/teardown-data"
