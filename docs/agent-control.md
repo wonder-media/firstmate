@@ -45,6 +45,7 @@ Devin emits no lifecycle hook for cancellation either, so after an armed interru
 Hermes uses double Escape and refuses interrupt unless its composer is proven empty, because that chord discards an unsent draft.
 Its native end hook settles a cancelled turn; [the Hermes reference](../.agents/skills/harness-adapters/references/harness/hermes.md) owns the supported lifecycle limits.
 Cortex Code is the exception to both: its `Stop` hook fires on an Escape interrupt, so one Escape cancels the turn and the hook closes the busy record itself, with no invalidation and no arming gate; an Escape on an idle Cortex composer does nothing.
+QuarScope Harness cancels its active TUI turn on one Escape and its lifecycle hook closes the record idle as `quarscope-hook`; an Escape while idle is ignored, so no draft-clear key or screen-read fallback is needed.
 The Abacus AI CLI fires no interrupt hook, so after one Escape the control plane reports its screen assessment separately from the busy record update.
 Only `screen=idle` on the [verified version](verification/abacusai.md#standing-debt) lets it mark the record idle (source `abacusai-screen`).
 Otherwise it marks the state unknown, except that it preserves an already idle record (`record=kept`) unless the screen shows work or a prompt.
@@ -97,7 +98,7 @@ With `config/rex-claude-resume` set to `on`, a Claude worker relaunched on Rex r
    A Claude or Pi replacement must also pass the home's [worker account pin](configuration.md#worker-account-pin-configclaude-account-configpi-account), or a secondmate's own [per-secondmate account pin](configuration.md#per-secondmate-account-pins) when one is set, so a pin that no longer resolves or is signed out refuses before the old agent stops.
    Under a declared [Claude](configuration.md#several-claude-accounts-configclaude-accounts) or [Codex](configuration.md#several-codex-accounts-configcodex-accounts) account list, a Claude or Codex ship or scout keeps its recorded account, and `--account <entry>` moves it to another declared one after the same check.
    An omp secondmate replacement likewise passes its [per-secondmate omp profile](configuration.md#per-secondmate-omp-profile) file check before the old agent stops.
-   Ship and scout replacements also pass the [worker tool exclusion checks](configuration.md#worker-tool-exclusions-configcrew-exclude-tools) at this step.
+   Ship and scout replacements also pass the [worker tool exclusion checks](configuration.md#worker-tool-exclusions-configcrew-exclude-tools) at this step, and keep the task's recorded [lean-tool opt-in](configuration.md#lean-worker-tools-configcrew-opt-in-tools).
 2. **Safe checkpoint.**
    The recorded worktree must exist and be a worktree root; its head and dirty state are recorded.
    For a `kind=secondmate` task, the home's identity marker must match and its child records must be readable, so a relaunch can never strand child work behind an unreadable home.

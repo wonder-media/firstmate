@@ -206,6 +206,10 @@
       "audience": "agent-runtime"
     },
     {
+      "path": ".agents/skills/harness-adapters/references/harness/quarscope.md",
+      "audience": "agent-runtime"
+    },
+    {
       "path": ".agents/skills/harness-adapters/references/harness/agy.md",
       "audience": "agent-runtime"
     },
@@ -655,6 +659,10 @@
     },
     {
       "path": "docs/verification/abacusai.md",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "docs/verification/quarscope.md",
       "audience": "maintainer-verification"
     },
     {
