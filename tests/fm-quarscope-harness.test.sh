@@ -153,8 +153,10 @@ spawn_qs() {  # <id> <worktree> <project> [fm-spawn args...]
     fm_test_run_spawn "$home" "$wt" "$fakebin" "$id" "$proj" --scout --harness quarscope "$@"
 }
 
-proj="$TMP_ROOT/project"; wt="$TMP_ROOT/wt"; id=qs-ok
+proj="$TMP_ROOT/project"; wt="$TMP_ROOT/pool/wt"; id=qs-ok
 fm_git_worktree "$proj" "$wt" "$id"
+# Teardown returns only a folder the pool record lists.
+printf '{"worktrees":[{"path":"%s"}]}\n' "$wt" > "$TMP_ROOT/treehouse-state.json"
 if ! out=$(spawn_qs "$id" "$wt" "$proj" --model mock-model --effort high 2>&1); then
   fail "spawn failed: $out"
 fi

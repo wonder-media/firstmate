@@ -717,7 +717,7 @@ backlog_row_state() {
 make_path_without_lsof() {  # <case-dir>
   local case_dir=$1 path_dir="$1/path-without-lsof" cmd resolved
   mkdir -p "$path_dir"
-  for cmd in awk bash basename cat chmod cp cut date dirname env find git grep head hostname id ln \
+  for cmd in awk bash basename cat chmod cp cut date dirname env find git grep head hostname id jq ln \
     mkdir mktemp mv perl ps readlink realpath rm sed sh sleep sort stat tail timeout tr uname wc xargs; do
     resolved=$(command -v "$cmd" 2>/dev/null) || continue
     case "$resolved" in /*) ln -sf "$resolved" "$path_dir/$cmd" ;; esac
@@ -6893,6 +6893,8 @@ SH
       cat > "$case_dir/fakebin/treehouse" <<'SH'
 #!/usr/bin/env bash
 printf 'return\n' >> "$FM_REAP_CASE/removal.log"
+# A real return resets the slot; teardown checks it came back clean.
+"$REAL_GIT_FOR_TEST" -C "$FM_REAP_CASE/wt" reset -q --hard
 exit 0
 SH
       cat > "$case_dir/fakebin/orca" <<'SH'

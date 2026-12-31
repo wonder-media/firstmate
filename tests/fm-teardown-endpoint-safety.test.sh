@@ -19,6 +19,11 @@ make_case() {  # <name>
   git init -q "$TMP_ROOT/$dir/project"
   : > "$TMP_ROOT/$dir/worktree/sentinel"
   : > "$TMP_ROOT/$dir/runtime.log"
+  # Teardown returns only a folder the pool record lists.
+  local record=$TMP_ROOT/treehouse-state.json
+  [ -f "$record" ] || printf '{"worktrees":[]}\n' > "$record"
+  jq --arg path "$TMP_ROOT/$dir/worktree" '.worktrees += [{path: $path}]' "$record" > "$record.next" \
+    && mv "$record.next" "$record"
   cat > "$TMP_ROOT/$dir/fakebin/tmux" <<'SH'
 #!/usr/bin/env bash
 printf 'tmux' >> "${FM_RUNTIME_LOG:?}"
