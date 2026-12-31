@@ -68,6 +68,7 @@ mkdir -p "$SPAWN_HOME"
 t3_case() {
   local name=$1 status=${2:-completed}
   CASE_DIR="$TMP_ROOT/$name"
+  jq -n --arg dir "$CASE_DIR" '{worktrees: (["spawn-wt","wt","pool-slot"] | map({path: ($dir + "/" + .)}))}' > "$TMP_ROOT/treehouse-state.json"
   CONFIG="$CASE_DIR/config"
   REPO="$CASE_DIR/repo"
   mkdir -p "$CONFIG" "$REPO"
@@ -1913,7 +1914,8 @@ test_spawn_abort_returns_lease_only_after_archive() {  # <ok|fail>
   else
     [ "$return_line" -eq 0 ] || fail "an abort whose archive failed must keep the lease a live thread still points at"
     assert_contains "$out" "stays leased" "the warning must say the lease was kept"
-    assert_contains "$out" "treehouse return --force" "the warning must name the manual return"
+    assert_contains "$out" "check or repair the pool record" "recovery must require record verification"
+    assert_not_contains "$out" "treehouse return --force" "recovery must not suggest an unchecked return"
     pass "fm-spawn.sh --backend t3code: an abort that cannot archive the thread keeps the lease"
   fi
 }
@@ -2050,7 +2052,8 @@ test_dirty_leased_slot_is_kept_without_a_thread() {
   out=$(t3_worker_spawn "$id" claude --model claude-sonnet-5); rc=$?
   expect_code 1 "$rc" "a leased slot holding uncommitted work must refuse the spawn"$'\n'"$out"
   assert_contains "$out" "refusing to discard uncommitted work" "the refusal names the uncommitted work"
-  assert_contains "$out" "treehouse return --force $WORKER_WT" "the refusal must name the manual return"
+  assert_contains "$out" "check or repair the pool record" "recovery must require record verification"
+  assert_not_contains "$out" "treehouse return --force" "recovery must not suggest an unchecked return"
   [ -z "$(t3_dispatch_types)" ] || fail "no thread may be launched on a slot holding uncommitted work, got '$(t3_dispatch_types)'"
   [ "$(t3_log_line_of 'r.tool === "treehouse" && r.args.indexOf("return --force") === 0')" -eq 0 ] \
     || fail "a slot holding uncommitted work must never be force-returned"$'\n'"$out"
@@ -2642,7 +2645,8 @@ test_spawn_rejected_lease_is_neither_cleaned_nor_returned() {
   out=$(t3_worker_spawn "$id" claude --model claude-sonnet-5); rc=$?
   expect_code 1 "$rc" "a lease on the spawning project must be refused"$'\n'"$out"
   assert_contains "$out" "did not yield an isolated worktree" "the isolation guard must refuse the project itself"
-  assert_contains "$out" "treehouse return --force $WORKER_PROJ" "the refusal must name the manual return"
+  assert_contains "$out" "check or repair the pool record" "recovery must require record verification"
+  assert_not_contains "$out" "treehouse return --force" "recovery must not suggest an unchecked return"
   assert_grep "Bash(ls)" "$WORKER_PROJ/.claude/settings.local.json" "the abort must leave the project's own settings in place"
   [ "$(t3_log_line_of 'r.tool === "treehouse" && r.args.indexOf("return --force") === 0')" -eq 0 ] \
     || fail "the abort must not return a path the isolation guard rejected"

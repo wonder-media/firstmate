@@ -379,7 +379,8 @@ A pending journal still requires the recovery checks below when the home disable
 A fresh task leases its task copy durably with `treehouse get --lease` and then moves the pane's top-level shell into it.
 Herdr restores a pane from the cwd of that top-level shell, and the pane's `cwd` field does not follow the nested shell an interactive `treehouse get` opens, so a restart would otherwise reopen the worker in the primary clone.
 The lease outlives the pane: teardown closes the exact pane before it returns the lease, because returning the copy ends the pane's top-level shell and Herdr would then remove the pane outside the focus-preserving close.
-An aborted spawn returns the lease only when Herdr confirms the task pane gone and the copy holds no uncommitted work; otherwise it names the `treehouse return --force` command.
+An aborted spawn returns the lease only when Herdr confirms the task pane gone and the copy holds no uncommitted work.
+If the lease stays held, inspect the copy, close any retained terminal, and complete the [pool path check](configuration.md#pool-slot-reclaim-configreclaim-pool-slots) before returning it by hand.
 
 Recovery is deliberately conservative and presentation-only.
 A control-plane Herdr reclaim uses the flat container shape rather than presentation projection: projection is presentation-only and never endpoint or ownership authority, and flat is the documented fallback for recoveries that cannot bind exactly.

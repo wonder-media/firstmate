@@ -2131,6 +2131,41 @@ fm_treehouse_pool_slot() {  # <project-dir> <worktree>
   [ "$project_common" = "$slot_common" ]
 }
 
+# The one spelling of a pool folder that may be passed to a Treehouse command
+# that takes a path (return, destroy). Treehouse matches such a path by its
+# text: under any other spelling of a linked pool's folder it lists every folder
+# in that pool a second time, free, so a held folder can be handed to a second
+# worker. Prints the spelling <pool>/treehouse-state.json records. Fails with a
+# message when that file cannot be read, lists the folder under no spelling, or
+# lists it under two different ones.
+fm_treehouse_recorded_path() {  # <folder>
+  local folder=$1 physical state paths path found=''
+  if ! physical=$(CDPATH='' cd -- "$folder" 2>/dev/null && pwd -P); then
+    echo "error: not running treehouse on $folder: cannot resolve the folder" >&2
+    return 1
+  fi
+  state="$(dirname "$(dirname "$physical")")/treehouse-state.json"
+  if ! paths=$(jq -r '.worktrees[]?.path // empty' "$state" 2>/dev/null); then
+    echo "error: not running treehouse on $folder: cannot read the pool record $state" >&2
+    return 1
+  fi
+  while IFS= read -r path; do
+    [ "$path" -ef "$physical" ] || continue
+    if [ -n "$found" ] && [ "$path" != "$found" ]; then
+      echo "error: not running treehouse on $folder: $state records it under two spellings ($found and $path); repair the pool record first" >&2
+      return 1
+    fi
+    found=$path
+  done <<EOF
+$paths
+EOF
+  if [ -z "$found" ]; then
+    echo "error: not running treehouse on $folder: $state has no record of it" >&2
+    return 1
+  fi
+  printf '%s\n' "$found"
+}
+
 # Slot-owner claim: which task a Treehouse pool slot currently belongs to.
 #
 # Treehouse can record ownership durably: `treehouse get --lease --lease-holder`

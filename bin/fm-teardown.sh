@@ -251,6 +251,10 @@
 # (the dying process finishes or exits within seconds) and must never be force-deleted
 # while a live git process might still own it - the fix is patience, not rm.
 #
+# Every return and destroy passes the folder as the pool records it
+# (bin/fm-wake-lib.sh's fm_treehouse_recorded_path); a folder with no single
+# recorded spelling is refused and kept, never removed by a fallback.
+#
 # On that failure signature only, teardown_treehouse_return:
 #   1. Retries up to FM_TREEHOUSE_RETURN_LOCK_RETRIES times (default 3), waiting
 #      FM_TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS (default 1s; falls back to the older
@@ -1979,7 +1983,7 @@ if ! retry_wait_secs_is_valid "$TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS"; then
 fi
 # Compatibility alias used by the safety-check wait path and older call sites.
 STALE_WORKTREE_LOCK_RETRY_WAIT_SECS=$TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS
-TEARDOWN_TREEHOUSE_LOCK_REFUSED=2
+TEARDOWN_TREEHOUSE_RETURN_REFUSED=2
 TEARDOWN_WORKTREE_SAFETY_LOCK_BLOCKED=3
 TEARDOWN_PROCEVENT_RESTORE_FAILED=4
 
@@ -2039,18 +2043,19 @@ cleanup_stale_lock_for_safety_check() {
   fi
 
   echo "teardown: worktree safety check blocked by git lock $lock that is not provably stale (may belong to a live process); leaving it in place" >&2
-  return "$TEARDOWN_TREEHOUSE_LOCK_REFUSED"
+  return "$TEARDOWN_TREEHOUSE_RETURN_REFUSED"
 }
 
 # Return a worktree/home via `treehouse return --force`, tolerating a transient or
 # stale git index.lock left by a killed crew process. See the script header.
 teardown_treehouse_return() {
   local dir=$1 cd_dir=$2 label=$3 post_cleanup_check=${4:-}
-  local out lock attempt=0 max_retries lock_desc
+  local out lock attempt=0 max_retries lock_desc recorded
 
+  recorded=$(fm_treehouse_recorded_path "$dir") || return "$TEARDOWN_TREEHOUSE_RETURN_REFUSED"
   # Capture stdout+stderr so non-lock failures stay visible and lock failures can
   # be matched by signature even when the lock file is already gone mid-check.
-  if out=$( ( cd "$cd_dir" && treehouse return --force "$dir" ) 2>&1 ); then
+  if out=$( ( cd "$cd_dir" && treehouse return --force "$recorded" ) 2>&1 ); then
     [ -n "$out" ] && printf '%s\n' "$out"
     return 0
   fi
@@ -2075,7 +2080,8 @@ teardown_treehouse_return() {
     echo "teardown: $label return failed with transient git lock ($lock_desc); waiting ${TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS}s and retrying ($attempt/${max_retries})" >&2
     sleep "$TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS"
 
-    if out=$( ( cd "$cd_dir" && treehouse return --force "$dir" ) 2>&1 ); then
+    recorded=$(fm_treehouse_recorded_path "$dir") || return "$TEARDOWN_TREEHOUSE_RETURN_REFUSED"
+    if out=$( ( cd "$cd_dir" && treehouse return --force "$recorded" ) 2>&1 ); then
       [ -n "$out" ] && printf '%s\n' "$out"
       echo "teardown: $label return succeeded on retry; lock cleared on its own" >&2
       return 0
@@ -2102,7 +2108,8 @@ teardown_treehouse_return() {
           return 1
         fi
       fi
-      if out=$( ( cd "$cd_dir" && treehouse return --force "$dir" ) 2>&1 ); then
+      recorded=$(fm_treehouse_recorded_path "$dir") || return "$TEARDOWN_TREEHOUSE_RETURN_REFUSED"
+      if out=$( ( cd "$cd_dir" && treehouse return --force "$recorded" ) 2>&1 ); then
         [ -n "$out" ] && printf '%s\n' "$out"
         echo "teardown: $label return succeeded after stale-lock cleanup" >&2
         return 0
@@ -2113,7 +2120,7 @@ teardown_treehouse_return() {
     fi
 
     echo "teardown: $label return failed: git lock $lock_desc persisted across ${max_retries} retries (waiting ${TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS}s each) and is not provably stale (may belong to a live process); leaving it in place" >&2
-    return "$TEARDOWN_TREEHOUSE_LOCK_REFUSED"
+    return "$TEARDOWN_TREEHOUSE_RETURN_REFUSED"
   fi
 
   echo "teardown: $label return failed: git index.lock signature persisted across ${max_retries} retries (waiting ${TREEHOUSE_RETURN_LOCK_RETRY_WAIT_SECS}s each) even after the lock file disappeared" >&2
@@ -2181,10 +2188,11 @@ teardown_note_dirty_return() {
 # config/reclaim-pool-slots presence flag (see docs/configuration.md "Pool
 # slot reclaim"). Unconfigured teardown never destroys anything here.
 teardown_destroy_pool_slot() {  # <dir> <cd_dir> <label>
-  local dir=$1 cd_dir=$2 label=$3 out
+  local dir=$1 cd_dir=$2 label=$3 out recorded
   [ -e "$CONFIG/reclaim-pool-slots" ] || return 0
   command -v treehouse >/dev/null 2>&1 || return 0
-  if out=$( ( cd "$cd_dir" && treehouse destroy "$dir" --yes ) 2>&1 ); then
+  recorded=$(fm_treehouse_recorded_path "$dir") || return 0
+  if out=$( ( cd "$cd_dir" && treehouse destroy "$recorded" --yes ) 2>&1 ); then
     [ -n "$out" ] && printf '%s\n' "$out"
     return 0
   fi
@@ -3606,7 +3614,7 @@ endpoint_close_refusal() {  # <subject> <backend> <target> <honors-force>
 }
 
 cleanup_firstmate_home_children() {
-  local home=$1 archive_parent=${2:-$ID} sub_state child_meta child_id child_t child_wt child_proj child_kind child_home child_rex_home child_backend child_orca_worktree_id child_return_rc child_busy_gen child_owner_rc child_pool_slot
+  local home=$1 archive_parent=${2:-$ID} sub_state child_meta child_id child_t child_wt child_proj child_kind child_home child_rex_home child_backend child_orca_worktree_id child_busy_gen child_owner_rc child_path child_slot child_state child_root
   sub_state="$home/state"
   [ -d "$sub_state" ] || return 0
   for child_meta in "$sub_state"/*.meta; do
@@ -3689,7 +3697,7 @@ cleanup_firstmate_home_children() {
       elif [ "$child_owner_rc" -ne 0 ]; then
         require_owned_worktree_slot_record "$child_id" "$child_wt" || return 1
       else
-        validate_child_worktree_for_removal "$child_wt" "$child_proj" >/dev/null || return 1
+        child_path=$(validate_child_worktree_for_removal "$child_wt" "$child_proj") || return 1
         rm -f "$child_wt/.claude/settings.local.json" "$child_wt/.opencode/plugins/fm-turn-end.js" \
           "$child_wt/.opencode/plugins/fm-busy-state.js" \
           "$child_wt/.fm-grok-turnend" "$child_wt/.fm-kimi-turnend"
@@ -3698,22 +3706,22 @@ cleanup_firstmate_home_children() {
           git -C "$child_wt" ls-files --error-unmatch CLAUDE.local.md >/dev/null 2>&1 \
             || rm -f "$child_wt/CLAUDE.local.md"
         fi
-        if [ -n "$child_proj" ] && [ -d "$child_proj" ] && command -v treehouse >/dev/null 2>&1; then
-          teardown_scrub_scratch_copy "$child_wt" || return 1
-          child_pool_slot=0
-          fm_treehouse_pool_slot "$child_proj" "$child_wt" && child_pool_slot=1
-          if teardown_treehouse_return "$child_wt" "$child_proj" "child worktree"; then
-            [ "$child_pool_slot" = 0 ] || teardown_note_dirty_return "$child_wt"
-            fm_treehouse_slot_owner_release "$child_wt" "$child_id"
-          else
-            child_return_rc=$?
-            if [ "$child_return_rc" -eq "$TEARDOWN_TREEHOUSE_LOCK_REFUSED" ]; then
-              return "$child_return_rc"
-            fi
-            safe_rm_rf_child_worktree "$child_wt" "$child_proj"
-          fi
+        child_slot=$(dirname "$child_path")
+        child_state="$(dirname "$child_slot")/treehouse-state.json"
+        child_root=${TREEHOUSE_ROOT:-$HOME/.treehouse}
+        if [[ $child_root = /* ]] && [ -d "$child_root" ]; then
+          child_root=$(CDPATH='' cd -- "$child_root" && pwd -P) || return 1
+        fi
+        if [[ $child_root = /* ]] && ! path_is_ancestor_of "$child_root" "$child_path" &&
+          [ ! -e "$child_state" ] && [ ! -L "$child_state" ] &&
+          [ ! -e "$child_slot/.fm-slot-owner" ] && [ ! -L "$child_slot/.fm-slot-owner" ] &&
+          [[ ! ${child_slot##*/} =~ ^[0-9]+$ ]] && [ "${child_path##*/}" != "${child_proj##*/}" ]; then
+          safe_rm_rf_child_worktree "$child_wt" "$child_proj" || return 1
         else
-          safe_rm_rf_child_worktree "$child_wt" "$child_proj"
+          teardown_scrub_scratch_copy "$child_wt" || return 1
+          teardown_treehouse_return "$child_wt" "$child_proj" "child worktree" || return $?
+          teardown_note_dirty_return "$child_wt"
+          fm_treehouse_slot_owner_release "$child_wt" "$child_id"
         fi
       fi
     fi
