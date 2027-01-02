@@ -14,6 +14,17 @@ set -u
 TEARDOWN="$ROOT/bin/fm-teardown.sh"
 BEARINGS="$ROOT/bin/fm-bearings-snapshot.sh"
 TMP_ROOT=$(fm_test_tmproot fm-captain-hold-teardown)
+
+# A linked worktree listed in its pool record, as Treehouse leaves a slot:
+# teardown returns a slot only under the spelling that record holds.
+pool_worktree() {  # <repo> <worktree> <branch>
+  local record
+  fm_git_worktree "$@"
+  record="$(dirname "$(dirname "$2")")/treehouse-state.json"
+  [ -f "$record" ] || printf '{"worktrees":[]}\n' > "$record"
+  jq --arg p "$2" '.worktrees += [{path: $p}]' "$record" > "$record.tmp" \
+    && mv "$record.tmp" "$record"
+}
 TASKS_AXI_BIN=$(command -v tasks-axi || true)
 
 command -v jq >/dev/null 2>&1 || { echo "skip: jq not found"; exit 0; }
@@ -221,7 +232,7 @@ test_retained_row_artifacts_survive_captain_answers() {
   approved_pr="https://github.com/sample/sample/pull/23"
   repo="$home/projects/sample-approved"
   wt="$home/projects/$approved_id"
-  fm_git_worktree "$repo" "$wt" fm/approved-merge
+  pool_worktree "$repo" "$wt" fm/approved-merge
   tasks_in "$home" add "$approved_id" "Ship the approved pull request $approved_pr" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the approved merge fixture"
   fm_write_meta "$home/state/$approved_id.meta" \
@@ -244,7 +255,7 @@ test_retained_row_artifacts_survive_captain_answers() {
   local_id=sample-released-local
   local_repo="$home/projects/sample-local"
   local_wt="$home/projects/$local_id"
-  fm_git_worktree "$local_repo" "$local_wt" "fm/$local_id"
+  pool_worktree "$local_repo" "$local_wt" "fm/$local_id"
   printf 'landed locally\n' > "$local_wt/local.txt"
   git -C "$local_wt" add local.txt
   git -C "$local_wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -493,7 +504,7 @@ test_answer_before_cleanup_replay_notes_a_retained_gerrit_change() {
   id=sample-answer-before-replay-gerrit
   repo="$home/projects/sample"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" fm/answer-before-replay-gerrit
+  pool_worktree "$repo" "$wt" fm/answer-before-replay-gerrit
   tasks_in "$home" add "$id" "Ship the held Gerrit change" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the held Gerrit answer fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -738,7 +749,7 @@ test_teardown_retains_a_gerrit_captain_call_with_its_change_url() {
   id=sample-held-gerrit
   repo="$home/projects/sample"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" fm/held-gerrit
+  pool_worktree "$repo" "$wt" fm/held-gerrit
   tasks_in "$home" add "$id" "Ship the held Gerrit change" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the held Gerrit fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -789,7 +800,7 @@ test_merge_approval_releases_before_zero_done_retention() {
   printf '%s\n' 'backend = "markdown"' '' '[markdown]' \
     'path = "data/backlog.md"' 'archive = "data/done-archive.md"' \
     'done_keep = 0' > "$home/.tasks.toml"
-  fm_git_worktree "$repo" "$wt" fm/zero-retention-merge
+  pool_worktree "$repo" "$wt" fm/zero-retention-merge
   tasks_in "$home" add "$id" "Ship zero-retention merge $pr" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the zero-retention fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -831,7 +842,7 @@ test_pr_merge_entrypoint_refuses_a_captain_held_task() {
   pr=https://github.com/sample/sample/pull/31
   repo="$home/projects/sample-pr"
   wt="$home/projects/$pr_id"
-  fm_git_worktree "$repo" "$wt" "fm/$pr_id"
+  pool_worktree "$repo" "$wt" "fm/$pr_id"
   tasks_in "$home" add "$pr_id" "Ship the held pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the held PR fixture"
   fm_write_meta "$home/state/$pr_id.meta" \
@@ -863,7 +874,7 @@ test_local_merge_entrypoint_refuses_a_captain_held_task() {
   local_id=sample-held-local-entrypoint
   local_repo="$home/projects/sample-local"
   local_wt="$home/projects/$local_id"
-  fm_git_worktree "$local_repo" "$local_wt" "fm/$local_id"
+  pool_worktree "$local_repo" "$local_wt" "fm/$local_id"
   printf 'held local delivery\n' > "$local_wt/local.txt"
   git -C "$local_wt" add local.txt
   git -C "$local_wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -936,7 +947,7 @@ test_local_merge_entrypoint_separates_an_unreadable_record_from_an_absent_one() 
   id=sample-missing-local-authority
   repo="$home/projects/sample-local"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" "fm/$id"
+  pool_worktree "$repo" "$wt" "fm/$id"
   printf 'untracked local delivery\n' > "$wt/local.txt"
   git -C "$wt" add local.txt
   git -C "$wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -1050,7 +1061,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
   pr=https://github.com/sample/sample/pull/42
   old_repo="$home/projects/sample-reused-pr-old"
   old_wt="$home/projects/$id"
-  fm_git_worktree "$old_repo" "$old_wt" "fm/$id"
+  pool_worktree "$old_repo" "$old_wt" "fm/$id"
   tasks_in "$home" add "$id" "Ship the original pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the original PR task"
   fm_write_meta "$home/state/$id.meta" \
@@ -1106,7 +1117,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
 
   new_repo="$home/projects/sample-reused-pr-new"
   new_wt="$home/projects/reused-$id"
-  fm_git_worktree "$new_repo" "$new_wt" "fm/$id"
+  pool_worktree "$new_repo" "$new_wt" "fm/$id"
   tasks_in "$home" reopen "$id" >/dev/null || fail "could not reopen the reused PR task"
   fm_write_meta "$home/state/$id.meta" \
     "window=firstmate:fm-$id" "endpoint_task_id=$id" "worktree=$new_wt" \
@@ -1136,7 +1147,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
   local_id=sample-reused-local-incarnation
   local_old_repo="$local_home/projects/sample-reused-local-old"
   local_old_wt="$local_home/projects/$local_id"
-  fm_git_worktree "$local_old_repo" "$local_old_wt" "fm/$local_id"
+  pool_worktree "$local_old_repo" "$local_old_wt" "fm/$local_id"
   printf 'original local delivery\n' > "$local_old_wt/original.txt"
   git -C "$local_old_wt" add original.txt
   git -C "$local_old_wt" -c user.name='Firstmate Tests' \
@@ -1202,7 +1213,7 @@ test_merge_entrypoints_refuse_a_reused_task_incarnation() {
 
   local_new_repo="$local_home/projects/sample-reused-local-new"
   local_new_wt="$local_home/projects/reused-$local_id"
-  fm_git_worktree "$local_new_repo" "$local_new_wt" "fm/$local_id"
+  pool_worktree "$local_new_repo" "$local_new_wt" "fm/$local_id"
   printf 'replacement local delivery\n' > "$local_new_wt/replacement.txt"
   git -C "$local_new_wt" add replacement.txt
   git -C "$local_new_wt" -c user.name='Firstmate Tests' \
@@ -1247,7 +1258,7 @@ test_merge_entrypoints_serialize_forced_teardown_before_task_reads() {
   pr=https://github.com/sample/sample/pull/33
   repo="$home/projects/sample-pr-race"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" "fm/$id"
+  pool_worktree "$repo" "$wt" "fm/$id"
   tasks_in "$home" add "$id" "Ship the released pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the PR teardown-race fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -1320,7 +1331,7 @@ SH
   local_id=sample-teardown-race-local
   local_repo="$local_home/projects/sample-local-race"
   local_wt="$local_home/projects/$local_id"
-  fm_git_worktree "$local_repo" "$local_wt" "fm/$local_id"
+  pool_worktree "$local_repo" "$local_wt" "fm/$local_id"
   printf 'serialized local delivery\n' > "$local_wt/local.txt"
   git -C "$local_wt" add local.txt
   git -C "$local_wt" -c user.name='Firstmate Tests' -c user.email='tests@example.invalid' \
@@ -1416,7 +1427,7 @@ test_released_merge_passes_the_entrypoint_and_lands() {
   pr=https://github.com/sample/sample/pull/32
   repo="$home/projects/sample-released"
   wt="$home/projects/$id"
-  fm_git_worktree "$repo" "$wt" "fm/$id"
+  pool_worktree "$repo" "$wt" "fm/$id"
   tasks_in "$home" add "$id" "Ship the approved pull request" --kind ship \
     --repo sample --start >/dev/null || fail "could not create the released merge fixture"
   fm_write_meta "$home/state/$id.meta" \
@@ -1589,6 +1600,78 @@ test_retained_body_keeps_its_utf8_bytes() {
     "cleanup warned about a wide character instead of writing raw bytes"
 
   pass "cleanup preserves every byte of a retained body's non-ASCII characters"
+}
+
+# A finished scout that fails the completion gate must say what blocks it and
+# which existing command clears it, without resolving anything itself: the
+# refusal names each open keyed decision with its question (the first five,
+# then a count), the keyed answer command, the hold-and-complete commands, and
+# a missing inventory with its `complete` command, all with the real task id.
+test_scout_refusal_names_blocking_decisions_and_commands() {
+  local home id err status_before meta_before i
+  home=$(make_home scout-refusal-keys)
+  id=sample-keyed-scout
+  mkdir -p "$home/data/$id"
+  tasks_in "$home" add "$id" "Investigate sample keyed scout" --kind scout --repo sample --start >/dev/null \
+    || fail "could not create the investigation fixture"
+  write_origin_meta "$home" "$id"
+  printf '# Sample keyed scout\n\nFindings.\n' > "$home/data/$id/report.md"
+  printf 'done: report complete\n' > "$home/state/$id.status"
+
+  # No inventory and nothing open: the refusal names the missing inventory.
+  if run_teardown "$home" "$id" > "$home/none.out" 2> "$home/none.err"; then
+    fail "teardown passed a scout with no captain-call inventory"
+  fi
+  err=$(cat "$home/none.err")
+  assert_contains "$err" "REFUSED: scout task $id has not passed the captain-call completion gate." \
+    "the refusal lost its verdict line"
+  assert_contains "$err" "No captain-call inventory is recorded for $id yet." \
+    "the refusal does not say the inventory is missing"
+  assert_contains "$err" "bin/fm-captain-hold.sh complete $id --none" \
+    "the refusal does not print the command that records an empty inventory"
+  assert_not_contains "$err" "Open captain decisions" "the refusal invented an open decision"
+
+  # Seven decisions opened after the report: the first five by key and
+  # question, then a count, then the existing commands that clear them.
+  for i in 1 2 3 4 5 6 7; do
+    printf 'needs-decision [at=179800000%s] [key=sample-q%s]: should sample option %s ship?\n' \
+      "$i" "$i" "$i" >> "$home/state/$id.status"
+  done
+  status_before=$(cat "$home/state/$id.status")
+  meta_before=$(cat "$home/state/$id.meta")
+  if run_teardown "$home" "$id" > "$home/keys.out" 2> "$home/keys.err"; then
+    fail "teardown passed a scout with open keyed decisions"
+  fi
+  err=$(cat "$home/keys.err")
+  assert_contains "$err" "Open captain decisions block it (7):" "the refusal does not count the open decisions"
+  for i in 1 2 3 4 5; do
+    assert_contains "$err" "  sample-q$i: should sample option $i ship?" \
+      "the refusal does not name blocking key sample-q$i with its question"
+  done
+  assert_not_contains "$err" "sample-q6:" "the refusal listed more than five keys"
+  assert_contains "$err" "  ... and 2 more in state/$id.status" "the refusal does not count the keys it left out"
+  assert_contains "$err" "bin/fm-send.sh $id --resolve-key <key> \"<captain's answer>\"" \
+    "the refusal does not print the keyed answer command"
+  assert_contains "$err" "bin/fm-captain-hold.sh hold <call-id> --title \"<title>\" --reason \"<question>\" --origin $id" \
+    "the refusal does not print the hold command"
+  assert_contains "$err" "bin/fm-captain-hold.sh complete $id <call-id>..." \
+    "the refusal does not print the complete command"
+  assert_contains "$err" "No captain-call inventory is recorded for $id yet." \
+    "the refusal dropped the missing inventory beside the open decisions"
+  assert_equals "$status_before" "$(cat "$home/state/$id.status")" "the refusal changed the status log"
+  assert_equals "$meta_before" "$(cat "$home/state/$id.meta")" "the refusal changed the task metadata"
+  [ -d "$home/data/$id" ] || fail "the refusal removed the report"
+
+  # The printed hold-and-complete path clears the gate without answering.
+  run_captain "$home" hold "$id-call" --title "Sample keyed call" \
+    --reason "captain must decide the sample options" --repo sample --origin "$id" >/dev/null \
+    || fail "the printed hold command failed"
+  run_captain "$home" complete "$id" "$id-call" >/dev/null || fail "the printed complete command failed"
+  run_teardown "$home" "$id" > "$home/clear.out" 2> "$home/clear.err" \
+    || fail "teardown still refused after the printed commands: $(cat "$home/clear.err")"
+  assert_not_contains "$(tasks_in "$home" show "$id-call" --full)" "state: done" \
+    "clearing the gate answered the captain call"
+  pass "scout refusal names blocking decisions and the existing commands that clear them"
 }
 
 # A refused hold must never read as a recorded one. The gate used to accept the
@@ -2223,6 +2306,7 @@ test_interrupted_origin_move_does_not_inherit_the_previous_answer
 test_historical_self_inventory_has_workable_repair
 test_inventory_compares_backend_identities
 test_origin_is_never_its_own_inventory_entry
+test_scout_refusal_names_blocking_decisions_and_commands
 test_complete_refuses_an_entry_held_for_another_origin
 test_hold_decodes_a_bare_scalar_body_without_the_nonref_default
 test_retained_body_keeps_its_utf8_bytes

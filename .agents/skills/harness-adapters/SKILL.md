@@ -35,7 +35,7 @@ For recovery and control, use the exact `harness=` in `state/<id>.meta`; never i
 Deliver lifecycle actions only through `../../../bin/fm-control.sh <task-id> interrupt|exit|relaunch|dormant|wake`; `secondmate-provisioning` owns the dormant/wake policy.
 Never type an interrupt key or exit command through `fm-send`, where routing-marked lifecycle text becomes chat.
 Trust handling is complete only when inspection proves the target started processing its instructions; delivery success alone is not proof.
-Muse, Gemini, Rovo, Devin, Command Code, Polytoken, Cortex, Kiro, Hermes, and the Abacus AI CLI are verified only for crewmate and scout work, never a secondmate or primary.
+Muse, Gemini, Rovo, Devin, Command Code, Polytoken, Cortex, Kiro, Hermes, the Abacus AI CLI, and QuarScope Harness are verified only for crewmate and scout work, never a secondmate or primary.
 
 ## Detection
 
@@ -102,7 +102,8 @@ A new tool remains undispatchable until the `verify` plan, its harness entry, ev
     "cortex": "references/harness/cortex.md",
     "abacusai": "references/harness/abacusai.md",
     "kiro": "references/harness/kiro.md",
-    "hermes": "references/harness/hermes.md"
+    "hermes": "references/harness/hermes.md",
+    "quarscope": "references/harness/quarscope.md"
   }
 }
 ```

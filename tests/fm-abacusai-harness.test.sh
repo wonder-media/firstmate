@@ -518,6 +518,8 @@ pass "relaunch: fresh generation, doorbell, recorded version, and its own readin
 
 # Teardown retires the private settings file with the task.
 [ -f "$home/state/ab-default.abacusai-settings.json" ] || fail 'settings file missing before teardown'
+# Teardown returns only a folder the pool record lists.
+printf '{"worktrees":[{"path":"%s"}]}\n' "$case_dir/wt-ab-default" > "$TMP_ROOT/treehouse-state.json"
 : > "$case_dir/ab-default.pane/dead"
 if ! out=$(HOME="$home/user-home" FM_ROOT_OVERRIDE='' FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
   FM_DATA_OVERRIDE="$home/data" FM_PROJECTS_OVERRIDE="$home/projects" FM_CONFIG_OVERRIDE="$home/config" \

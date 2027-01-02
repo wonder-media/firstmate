@@ -1180,6 +1180,14 @@ test_backend_source_requires_unreadable_agy_helper() {
   _backend_source_helper_condition fm-agy-process-lib.sh agy unreadable
 }
 
+test_backend_source_requires_missing_quarscope_helper() {
+  _backend_source_helper_condition fm-quarscope-process-lib.sh QuarScope missing
+}
+
+test_backend_source_requires_unreadable_quarscope_helper() {
+  _backend_source_helper_condition fm-quarscope-process-lib.sh QuarScope unreadable
+}
+
 test_backend_validate_spawn_accepts_orca() {
   local out
   fm_backend_validate_spawn tmux 2>/dev/null || fail "fm_backend_validate_spawn should accept tmux"
@@ -1681,9 +1689,11 @@ test_teardown_conformance_old_vs_new() {
   git -C "$ROOT" show "$old_tmux_ref:bin/backends/tmux.sh" > "$old_bin/bin/backends/tmux.sh" \
     || { BASE_REF=$saved_base_ref; fail "could not materialize historical tmux adapter from $old_tmux_ref"; }
   BASE_REF=$saved_base_ref
-  proj="$TMP_ROOT/teardown-project"; wt="$TMP_ROOT/teardown-wt"
+  proj="$TMP_ROOT/teardown-project"; wt="$TMP_ROOT/teardown-pool/slot/wt"
   id="teardownconform1"
   fm_git_worktree "$proj" "$wt" "fm/$id"
+  # Teardown returns a pool slot under the spelling its pool record holds.
+  printf '{"worktrees":[{"path":"%s"}]}\n' "$wt" > "$TMP_ROOT/teardown-pool/treehouse-state.json"
   fb=$(make_teardown_fakebin "$TMP_ROOT/teardown-fake")
 
   data="$TMP_ROOT/teardown-data"
@@ -1851,7 +1861,9 @@ if [ -n "${FM_TEST_STOCK_BASH:-}" ]; then
     test_backend_source_requires_missing_hermes_helper \
     test_backend_source_requires_unreadable_hermes_helper \
     test_backend_source_requires_missing_agy_helper \
-    test_backend_source_requires_unreadable_agy_helper
+    test_backend_source_requires_unreadable_agy_helper \
+    test_backend_source_requires_missing_quarscope_helper \
+    test_backend_source_requires_unreadable_quarscope_helper
   exit 0
 fi
 if [ -n "${FM_TEST_ONLY:-}" ]; then
@@ -1889,6 +1901,8 @@ test_backend_source_requires_missing_hermes_helper
 test_backend_source_requires_unreadable_hermes_helper
 test_backend_source_requires_missing_agy_helper
 test_backend_source_requires_unreadable_agy_helper
+test_backend_source_requires_missing_quarscope_helper
+test_backend_source_requires_unreadable_quarscope_helper
 test_backend_validate_spawn_accepts_orca
 test_meta_get_and_backend_of_meta
 test_resolve_selector_three_forms
