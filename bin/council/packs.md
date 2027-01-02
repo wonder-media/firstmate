@@ -1,27 +1,24 @@
 # Council domain packs and intake
 
 The [council skill](../../.agents/skills/council/SKILL.md) owns the review loop and finding states.
-This file owns domain selection, packet handling, coverage, and lens assignment.
+This file owns domain selection, packet handling, coverage, and lens assignment and rotation.
 Use only `software`, `deal`, or `marketing`; add another pack only after two concrete requests need it.
 
 ## Intake and compatibility
 
 Select `--pack software|deal|marketing` and optionally `--research none|light|deep` at intake and log both.
 Without these flags, use `software` and that pack's research default.
-Existing software `seats`, `default_roster`, and caps retain their meanings; new fields are additive.
+Existing software `seats` and `default_roster` retain their meanings; the [configuration schema](../../docs/configuration.md#council-configcounciljson) owns cap meanings.
 For an older roster, use the [example](council.example.json) as a proposed migration, never silently add dispatch rules or choose models.
 If research is requested but its configuration is absent, request configuration before making paid calls.
 The minimum family coverage below applies even to an older roster.
 In packet reviews, the packet/proposal inputs and output rules below replace single-plan freeze, revision and change-set instructions in the skill; all safety and finding-state semantics remain shared.
 
-For software, use the five existing role files and [software rubric](rubric.md), plus the [common supplement](review-supplement.md).
-For deal and marketing, use [rubric-neutral.md](rubric-neutral.md) and the role files assigned by `packs.<pack>.seats.<seat>.lenses`.
-A lens is a role file, a seat is one counted report: paste every assigned lens into that seat's instructions, never count lenses as separate reports.
+For software, use the five existing role files as lenses with the [software rubric](rubric.md), plus the [common supplement](review-supplement.md).
+For deal and marketing, use [rubric-neutral.md](rubric-neutral.md) and the role files named by `packs.<pack>.required_lenses`.
+A lens is a role file, a seat is one counted report: paste every lens in the seat’s eligible pool into that seat's instructions, never count lenses as separate reports.
 Resolve `--seats` against the selected pack's seats, plus optional `advisory`; software uses the top-level mapping.
 Each pack seat's `rule` names a dispatch rule, not a concrete profile.
-Require every lens in `required_lenses` to have a counted owner; `cross_family_lenses` must each have at least two owners from different families.
-Pair lenses to keep the selected report count bounded; the example shows four counted seats covering six lenses.
-No advisory-only lens satisfies counted coverage.
 
 ## Lens files
 
@@ -49,32 +46,47 @@ Paths and excerpts must contain no peer findings or linked reviews.
 For deal reviews, the next version is `proposed-changes-v<n+1>.md`, with finding ids, document/clause anchors, proposed wording or negotiation questions, and reasons.
 Never edit a negotiated original or present proposed wording as agreed terms.
 `accepted-applied` means applied to that proposal, not to the underlying agreement.
-Later rounds review changes to the proposal and regressions against the frozen originals; record both hashes as the reviewed input.
+Later rounds review the whole packet and proposal again, checking proposal changes for regressions against the frozen originals; record both hashes as the reviewed input.
 For other document sets, select proposal-only output at intake when the documents belong to others.
 
-## Family coverage and rotation
+## Open read and rotating deep dive
+
+The lens pool for software is architect, empiricist, economist and security, plus ux when the plan changes a captain-facing surface or the ux seat is selected.
+The lens pool for deal and marketing is that pack's `required_lenses`.
+Before each assignment, including replacements, derive each seat’s eligible pool from its resolved family and the document exclusions below.
+Every counted seat reads the whole input against all eligible checklists and deep-dives exactly one eligible lens. Scope counterparty instructions to eligible documents only and omit the checklist entirely when none qualify.
+No seat is typecast to a lens, and a report never counts per lens.
+Plan the whole roster together. Change each seat’s lens every round and reserve a counted verification dive for any new or changed brief (software empiricist, deal fact-check, marketing measurement).
+Choose the assignment, including who verifies, that covers the most distinct eligible family–lens pairs missing from prior valid reports. Break ties by spreading dives across distinct lenses, then favoring the least reviewed lenses.
+In round 1 break remaining ties by matching software seat names or following pack lens order.
+For replacements apply the same rule using actual families, keeping unaffected assignments fixed and retaining any required verifier duty.
+After replacements, require a valid counted verify report documenting the primary-source sample for each new or changed brief. Missing audit coverage makes the round incomplete even when the report minimum is met.
+Log each round's seat, family and lens assignments, and any rotation that was impossible with its reason, such as too few rounds, an author exclusion or an unavailable profile.
+An impossible rotation alone does not make a round incomplete.
+No advisory-only lens satisfies counted coverage.
+
+## Family coverage
 
 Resolve profiles using the existing dispatch and quota procedure, then check the complete resolved roster before spawning and again on valid reports each round.
 Count actual model provider families, never CLI names: OpenAI, Anthropic, xAI and Google are distinct examples; two models from one provider are one family.
 Record planner model/family and document drafter families, including unknowns with reasons.
-Require at least three distinct counted seats and three provider families, with no family owning more than half of valid counted reports.
+Require at least `caps.minimum_counted_reports` distinct counted seats (minimum three) and at least three provider families, with no family owning more than half of valid counted reports.
 `caps.minimum_provider_families` may require more than three and `caps.max_family_share` may be stricter than 0.5, never weaker.
 A seat may share the planner's family only when the captain explicitly names it for that run; log the authorization without inventing it.
-A known document-author family cannot hold that document's counterparty lens; unknown authorship must be disclosed and verified before assigning that lens.
-For software, assign architect and security to different provider families without changing either role.
-Check the configured cross-family lenses too; missing lens ownership or family coverage makes stop-checklist item 1 `incomplete`, even with three reports.
-Name missing families/lenses and unavailable profiles; do not silently concentrate, substitute a model, or count an advisory report to meet the rule.
+Exclude counterparty review of a document and its proposed changes from every seat in its author family, including checklist, deep dive and prior-row rechecks. Reject reports that violate this scope.
+Disclose unknown authorship and withhold counterparty work on that document until verified.
+Missing family coverage makes stop-checklist item 1 `incomplete`, even when the report minimum is met.
+Name missing families and unavailable profiles; do not silently concentrate, substitute a model, or count an advisory report to meet the rule.
 If a full assignment cannot resolve, deliver the available inventory as incomplete or request a concrete roster correction through the normal decision path.
 
-In round 2, rotate lens assignments to different provider families where the same coverage and author/planner exclusions permit; log any impossible rotation and its reason.
-Keep stable logical seat ids and their original finding rows: a new family inherits only that seat's own sanitized rows and dispositions, never rows belonging to another seat.
-A rotation reassigns lenses, not finding ownership; the new reviewer rechecks inherited rows as well as its assigned lenses within the ordinary change-set scope.
-Do not add reports or another rebuttal step for rotation, and preserve the reassert-once and new-id severity rules.
+Keep stable logical seat ids and their original finding rows: a new family filling a seat inherits only that seat's own eligible sanitized rows and dispositions, never rows belonging to another seat.
+A lens rotation changes the deep dive, not finding ownership; the seat still rechecks its own rows.
+Do not add reports or another rebuttal step for rotation, and preserve the reassert-once rule.
 
 ## Caps and advisory promotion
 
-Single software plans retain 2000 words (1000 for economist) and a 15-minute attempt deadline.
-Document sets use `caps.document_set_review_words` within 2000-3000 and `caps.document_set_deadline_minutes` within 15-25, defaulting to 3000 and 25 in the example.
+Use one word cap for all counted reports and replacements regardless of lens. For a single plan use `caps.review_words` (default and maximum 3000, lower caps such as 2000 remain valid) with a 15-minute attempt deadline.
+Document sets use `caps.document_set_review_words` within 2000-4000 and `caps.document_set_deadline_minutes` within 15-25, defaulting to 4000 and 25 in the example.
 Apply the selected deadline to a replacement too; the quiet-seat check and one-replacement limit remain unchanged.
 The advisory cap remains 1000 words.
 

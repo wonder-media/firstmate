@@ -83,27 +83,14 @@ end
   pass "Council frontmatter parses and every linked skill resource exists"
 }
 
-# The Council roster is a machine-consumed declarative artifact: the skill reads
-# config/council.json (shaped by bin/council/council.example.json) and dispatches
-# one scout per counted seat, pasting that seat's role template into the brief. A
-# roster seat with no template, or a template the skill never links, leaves a
-# counted seat undispatchable at intake. This resolves the roster the way the
-# skill does and proves the resolver rejects an unresolvable seat.
 resolve_council_roster() {
-  python3 - "$ROOT" "$1" <<'PY'
+  python3 - "$ROOT" "$1" "${2:-$ROOT/bin/council/roles}" "${3:-internal}" <<'PY'
 import json
-import re
 import sys
 from pathlib import Path
 
-root, roster_path = Path(sys.argv[1]), Path(sys.argv[2])
+root, roster_path, roles = map(Path, sys.argv[1:4])
 roster = json.loads(roster_path.read_text(encoding="utf-8"))
-skill = (root / ".agents/skills/council/SKILL.md").read_text(encoding="utf-8")
-linked = {
-    Path(m).stem
-    for m in re.findall(r"\]\(([^)]*bin/council/roles/[^)#]+)\)", skill)
-}
-
 seats = roster["seats"]
 counted = roster["default_roster"]
 floor = roster["caps"]["minimum_counted_reports"]
@@ -112,21 +99,29 @@ problems = []
 for seat in counted:
     if seat not in seats:
         problems.append("default roster seat %s has no seat definition" % seat)
-for seat in seats:
-    if not (root / "bin/council/roles" / ("%s.md" % seat)).is_file():
-        problems.append("seat %s has no role template" % seat)
-    elif seat not in linked:
-        problems.append("seat %s role template is not linked from the council skill" % seat)
-if len(counted) < floor:
-    problems.append("default roster has %d counted seats, below the floor of %d" % (len(counted), floor))
+lenses = ["architect", "empiricist", "economist", "security"]
+if "ux" in counted or sys.argv[4] == "captain-facing":
+    lenses.append("ux")
+for lens in lenses:
+    if not (roles / (lens + ".md")).is_file():
+        problems.append("software missing lens template %s" % lens)
+if type(floor) is not int or floor < 3:
+    sys.exit("minimum_counted_reports must be an integer of at least three")
+
+def check_floor(name, selected):
+    size = len(set(selected) - {"advisory"})
+    if size < floor:
+        problems.append("%s has %d distinct counted seats, below the floor of %d" % (name, size, floor))
+
+check_floor("software", counted)
 
 # Resolve pack lens references as the manual council procedure consumes them.
 for name, pack in roster.get("packs", {}).items():
     if name == "software":
         continue
     directory = root / pack["role_directory"]
+    check_floor(name, pack["default_roster"])
     pack_seats = pack["seats"]
-    owners = {}
     for seat in pack["default_roster"]:
         if seat not in pack_seats:
             problems.append("pack %s has unknown seat %s" % (name, seat))
@@ -134,16 +129,9 @@ for name, pack in roster.get("packs", {}).items():
         definition = pack_seats[seat]
         if not definition.get("rule"):
             problems.append("pack %s seat %s has no dispatch rule" % (name, seat))
-        for lens in definition["lenses"]:
-            if not (directory / (lens + ".md")).is_file():
-                problems.append("pack %s missing lens template %s" % (name, lens))
-            owners.setdefault(lens, []).append(seat)
     for lens in pack["required_lenses"]:
-        if lens not in owners:
-            problems.append("pack %s has no counted owner for %s" % (name, lens))
-    for lens in pack["cross_family_lenses"]:
-        if len(owners.get(lens, [])) < 2:
-            problems.append("pack %s cannot spread lens %s across families" % (name, lens))
+        if not (directory / (lens + ".md")).is_file():
+            problems.append("pack %s missing lens template %s" % (name, lens))
     print("pack=%s counted=%s" % (name, ",".join(pack["default_roster"])))
 
 if problems:
@@ -151,18 +139,13 @@ if problems:
 
 print("counted=" + ",".join(counted))
 print("minimum_counted_reports=%d" % floor)
-for seat in counted:
-    print("brief=%s -> bin/council/roles/%s.md" % (seat, seat))
 PY
 }
 
 test_council_roster_resolves_to_dispatchable_seats() {
-  local resolved unknown missing_lens
+  local resolved unknown missing_lens strict="$TMP_ROOT/strict.json"
   resolved=$(resolve_council_roster "$ROOT/bin/council/council.example.json") \
     || fail "the example council roster does not resolve to dispatchable seats"
-  assert_contains "$resolved" "brief=security -> bin/council/roles/security.md" \
-    "security is not a counted default seat with its own linked role template"
-
   assert_contains "$resolved" "pack=deal counted=governance,risk,facts,operations" \
     "deal pack does not resolve to counted seats and lens files"
   assert_contains "$resolved" "pack=marketing counted=strategy,measurement,economics,audience" \
@@ -175,13 +158,43 @@ import sys
 from pathlib import Path
 source, destination = map(Path, sys.argv[1:])
 data = json.loads(source.read_text(encoding="utf-8"))
-data["packs"]["deal"]["seats"]["facts"]["lenses"].append("unavailable")
+data["packs"]["deal"]["required_lenses"].append("unavailable")
 destination.write_text(json.dumps(data), encoding="utf-8")
 MUTATE
   run_expect_failure "pack deal missing lens template unavailable" \
     resolve_council_roster "$missing_lens"
 
-  # Negative control: an unresolvable seat is reported, never silently dispatched.
+  local roles="$TMP_ROOT/software" reduced="$TMP_ROOT/reduced.json" ux="$TMP_ROOT/ux.json"
+  mkdir -p "$roles"
+  python3 - "$ROOT/bin/council/council.example.json" "$reduced" "$ux" "$strict" <<'MUTATE'
+import json
+import sys
+from pathlib import Path
+
+source, reduced, ux, strict = map(Path, sys.argv[1:])
+data = json.loads(source.read_text())
+data["default_roster"] = ["architect", "empiricist", "economist"]
+reduced.write_text(json.dumps(data))
+data["default_roster"].append("ux")
+ux.write_text(json.dumps(data))
+data["caps"]["minimum_counted_reports"] = 4
+for pack in [data, data["packs"]["deal"], data["packs"]["marketing"]]:
+    seats = pack["default_roster"]
+    seats[-1] = seats[0]
+strict.write_text(json.dumps(data))
+MUTATE
+  local pack
+  for pack in software deal marketing; do
+    run_expect_failure "$pack has 3 distinct counted seats, below the floor of 4" resolve_council_roster "$strict"
+  done
+  cp "$ROOT"/bin/council/roles/{architect,empiricist,economist}.md "$roles/"
+  run_expect_failure "software missing lens template security" resolve_council_roster "$reduced" "$roles"
+  cp "$ROOT/bin/council/roles/security.md" "$roles/"
+  resolve_council_roster "$reduced" "$roles" >/dev/null || fail "internal review requires only four lenses"
+  run_expect_failure "software missing lens template ux" resolve_council_roster "$reduced" "$roles" captain-facing
+  run_expect_failure "software missing lens template ux" resolve_council_roster "$ux" "$roles"
+  resolve_council_roster "$ux" >/dev/null || fail "selected UX checklist unavailable"
+
   unknown="$TMP_ROOT/unknown-seat.json"
   python3 - "$ROOT/bin/council/council.example.json" "$unknown" <<'MUTATE'
 import json
@@ -195,7 +208,7 @@ destination.write_text(json.dumps(data), encoding="utf-8")
 MUTATE
   run_expect_failure "default roster seat netsec has no seat definition" \
     resolve_council_roster "$unknown"
-  pass "every counted council seat resolves to a linked role template, and an unknown seat fails"
+  pass "council rosters reject unknown seats and require all applicable checklists independently of seat names"
 }
 
 test_duplicate_and_setup_classification_fail() {

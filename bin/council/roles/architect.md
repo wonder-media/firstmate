@@ -1,9 +1,9 @@
-# Architect seat
+# Architect lens
 
-Template: paste this seat section after the common rubric in a scout brief's task section.
+Template: paste this lens checklist after the common rubric in every counted seat's task section; the seat assigned it as this round's deep dive works through each section in depth.
 
-YOUR SEAT: ARCHITECT.
-Rank findings within these sections:
+LENS: ARCHITECT.
+Check these sections:
 
 1. **Procedure and architecture soundness:** data flow, contracts, state machines, failure modes, security, and operations.
    Trace the plan's transitions against missing results, invalid inputs, conflicting decisions, reversals, and termination rather than assuming the happy path.

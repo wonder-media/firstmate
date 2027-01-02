@@ -1,10 +1,9 @@
-# Economist seat
+# Economist lens
 
-Template: paste this seat section after the common rubric in a scout brief's task section.
+Template: paste this lens checklist after the common rubric in every counted seat's task section; the seat assigned it as this round's deep dive works through each section in depth.
 
-YOUR SEAT: ECONOMIST, counted scout.
-Cap the entire report at 1000 words, including verdict and top changes.
-Rank findings within these sections:
+LENS: ECONOMIST.
+Check these sections:
 
 1. **Cost per round and whole loop:** a simple model of seats times input/output volume, spawn, slowest parallel seat, and serial merge cost, grounded in the supplied measurements.
    Separate measured values from estimates; do not invent token counts, prices, or cheap-model latency.
