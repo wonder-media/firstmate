@@ -14,8 +14,8 @@
 # state/parent-replies.status. Call it from the secondmate home with FM_HOME
 # set to that home.
 #
-# The verb says the request was answered, not that the work behind it is
-# finished. With config/reply-child-state present in this home, --task <child>
+# See docs/secondmate-parent-channel.md for result and acknowledgement verbs.
+# With config/reply-child-state present in this home, --task <child>
 # names the child task the request concerns: the helper
 # reads that child's current state through bin/fm-crew-state.sh in this home and
 # appends it to the line as "child=<id> child-state=<verdict>", which the parent

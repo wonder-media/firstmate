@@ -472,18 +472,21 @@ The fold went quiet, the durable record kept saying the captain owed an answer, 
 `bin/fm-captain-hold.sh diverged` is the read-only report of that state.
 `bin/fm-wake-drain.sh` prints it as a bounded `RECORD DIVERGENCE` section beside OPEN DECISIONS on every drain.
 
-It flags exactly one condition, where all of these hold:
+For this home's own tasks, all three conditions must hold:
 
 - The task is still open.
 - The task still carries the captain-hold annotations.
 - The task's key was closed on the status side by the resolve verb, resolved through the collapsed identity (the key is the task id) or the legacy derived one.
+
+For each local secondmate, the report compares the held task's current occurrence with the matching numbered decision in main. An older open copy cannot cover a new occurrence.
+See the [captain-hold skill](../.agents/skills/captain-hold-lifecycle/SKILL.md) for interpreting the key column and reconciling a missing copy.
 
 It closes nothing, ever.
 A captain call closed wrongly leaves review entirely, so both reconciliation directions stay human-owned, and the printed hint names both.
 
 ### States that are not divergence
 
-Three states are deliberately not divergence:
+For this home's own tasks, three states are deliberately excluded:
 
 - A `captain-held [key=...]` close is the verified transfer `complete` writes, so the structured row staying open behind it is correct.
   `bin/fm-classify-lib.sh`'s `status_key_closing_verb` is what keeps the two closing verbs distinguishable.
@@ -493,10 +496,11 @@ Three states are deliberately not divergence:
 
 ### Cost and scope
 
-Cost stays flat: one `tasks-axi list`, one key scan per status log, and the precise per-key fold only for a key that already names a still-open task.
+Each local secondmate adds a read-only backlog listing and a scan of its parent status log.
+The current home's backlog check uses one `tasks-axi list`, one key scan per status log, and the precise per-key fold only for a key that already names a still-open task.
 The comparison is refused unless the status directory is the active home's own.
 Because tasks-axi reads that home's backlog, a mismatch would report one home's logs against another's tasks.
-If tasks-axi is unavailable or its listing cannot be parsed, the guard cannot read the structured record and prints nothing.
+Without tasks-axi the report is silent. An unreadable listing yields no findings for that backlog.
 
 ## Compatibility with pre-collapse installs
 
@@ -560,6 +564,7 @@ The suite does not test the accepted merge-to-cleanup re-hold window or asynchro
 - The reconstructed silent-divergence case is signalled.
   A status resolution over a still-open captain-held task reaches both `diverged` and the drain's `RECORD DIVERGENCE` section, under the collapsed and the legacy identity alike.
   The backlog task, its hold, and the status log all survive the report unchanged, and the printed hint names both reconciliation directions.
+- A closed main copy of a second mate's call is signalled while the mate still holds it, and is silent once the copy is re-raised or the mate closes the task.
 - The false-signal boundary holds.
   A captain call with no routed work item, a verified `captain-held` transfer, a still-open status decision, an already answered call, and an ordinary task whose keyed question was answered all stay silent.
 

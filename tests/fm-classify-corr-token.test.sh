@@ -796,6 +796,50 @@ test_tokened_opener_opens_and_tokened_closer_closes
 test_token_is_read_through_in_every_position_it_is_written_in
 test_untokened_pair_is_unchanged
 test_prose_and_malformed_tokens_never_become_transitions
+test_secondmate_reply_shapes_open_but_never_close() {
+  local dir state out view n=0 shape
+  dir=$(make_case reply-shapes)
+  state="$dir/state"
+  out="$dir/drain.out"
+  for shape in \
+    '2026-12-15T21:04:11Z needs-decision [key=shaped]: ask' \
+    "2026-12-15T21:04:11-08:00 [corr=$CORR] blocked [key=shaped]: ask" \
+    '1797000000 needs-decision [key=shaped]: ask' \
+    "[fm-from-mate] corr=$CORR corr=$CORR2 needs-decision [key=shaped]: ask" \
+    "needs-decision key=shaped corr=$CORR: ask"; do
+    n=$((n + 1))
+    printf '%s\n' "$shape" > "$state/shape-$n.status"
+    view=$(drain_open "$state" "$out")
+    case "$view" in
+      *"shape-$n"*'[key=shaped]'*) : ;;
+      *) fail "a second mate's reply shape did not open its question: $shape" ;;
+    esac
+    printf 'resolved [key=shaped]: answered\n' >> "$state/shape-$n.status"
+    [ "$(status_key_closing_verb "$state/shape-$n.status" shaped)" = resolved ] \
+      || fail "a bracketed resolution did not close $shape"
+  done
+
+  for shape in '2026-12-15T21:04:11Z' '[fm-from-mate]'; do
+    status_is_paused "$shape paused: wait" && fail "a prefixed reply paused the worker"
+    [ "$(status_line_verb "$shape working: progress")" != working ] || fail "a prefixed reply changed worker state"
+  done
+
+  # A prefixed or echoed line may add a question, never remove one.
+  printf 'needs-decision [key=held]: a real captain decision\n' > "$state/stays.status"
+  printf '2026-12-15T21:04:11Z resolved [key=held]: prose\n[fm-from-mate] resolved [key=held]: prose\n[fm-from-firstmate] needs-decision [key=echo]: a quoted request\nresolved key=held: prose\n' \
+    >> "$state/stays.status"
+  view=$(drain_open "$state" "$out")
+  case "$view" in
+    *'stays'*'[key=held]'*'a real captain decision'*) : ;;
+    *) fail "a prefixed closing line closed a real decision: $view" ;;
+  esac
+  case "$view" in
+    *'[key=echo]'*) fail "a quoted firstmate request opened a decision: $view" ;;
+  esac
+  pass "second-mate reply shapes open questions and never close them"
+}
+
+test_secondmate_reply_shapes_open_but_never_close
 test_token_first_word_never_impersonates_a_transition
 test_captain_relevance_and_pause_are_unchanged_without_a_token
 test_consumer_verdicts_read_through_the_token

@@ -565,12 +565,14 @@ recorded_decision_digest() {  # <task-body>
   printf '%s' "$rest"
 }
 
+RESOLUTION_LEADER='^Resolution recorded by fm-(captain|decision)-hold\.$'
+
 # How many resolution records the shown body carries, in either record format.
 resolution_record_count() {  # <task-body>
   local body
   body=$(decode_shown_value "$1") || return 1
   printf '%s\n' "$body" \
-    | grep -Ec '^Resolution recorded by fm-(captain|decision)-hold\.$' || true
+    | grep -Ec "$RESOLUTION_LEADER" || true
 }
 
 # The newest record's `Resolution mode:` value; empty for a record predating it.
@@ -2242,7 +2244,7 @@ EOF
       if [ "${#transfers[@]}" -gt 0 ]; then
         transfer_rc=0
         fm_wake_status_append_self_announced "$STATE" "$status_file" "${transfers[@]}" || transfer_rc=$?
-        [ "$transfer_rc" -ne 2 ] || fail "cannot append the captain-held transfer for $origin"
+        [ "$transfer_rc" -lt 2 ] || fail "cannot append the captain-held transfer for $origin"
       fi
     fi
   fi
@@ -2288,14 +2290,14 @@ EOF
 # there while the durable record still says the captain owes an answer and
 # keeps resurfacing it. The defect was never the separation; it was the silence.
 #
-# `diverged` is a read-only report of that contradiction and nothing else. It
+# `diverged` is a read-only report of that contradiction and missing mate copies. It
 # closes NOTHING. A captain call closed wrongly disappears without review, which
 # is strictly worse than the noise this prints, so reconciling a divergence stays
 # a human-owned act - and it runs in either direction: record what the captain
 # actually said with `answer`, or re-open the status decision when that
 # resolution was not the captain's word.
 #
-# What it flags, and only this: a task that is still open and still carries the
+# Within this home it flags a task that is still open and still carries the
 # captain-hold annotations, whose key was closed on the status side by the
 # RESOLVE verb. The other closing verb is not a divergence: a `captain-held`
 # close is the VERIFIED transfer to that very task, written by command_complete
@@ -2311,13 +2313,76 @@ EOF
 # of fact can prove its first reading wrong - so the report says only that the
 # two records disagree and names both reconciliation directions above.
 #
-# Cost stays flat on a healthy home: one `tasks-axi list`, one key scan per
+# For this home's tasks: one `tasks-axi list`, one key scan per
 # status log, and the precise per-key fold only for a key that already names a
 # still-open task. If tasks-axi is unavailable or its listing cannot be parsed,
-# the guard cannot read the structured record and prints nothing.
+# the guard skips that backlog.
 #
-# Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, in
-# status-log then key order; nothing when the two records agree.
+# A second mate's captain call also has a copy here: the
+# `captain-hold-<task>-<n>` decision its home published on this parent's status
+# log. Closing that copy leaves the question held in the mate's own backlog and
+# gone from this home's open list, so command_diverged_mates reports it too,
+# reading that backlog read-only.
+#
+# Output: one `<task-id>\t<origin>\t<key>\t<title>` line per divergence, with
+# '-' for a missing mate copy without a resolved key.
+
+captain_held_rows() {  # <data-dir>
+  fm_backlog_row_list "$1" --fields hold_kind,body --limit 10000 2>/dev/null |
+    perl -MJSON::PP -e '
+      my $leader = shift;
+      my $json = JSON::PP->new->utf8->allow_nonref;
+      while (<STDIN>) {
+        next unless s/^  //;
+        my @fields = /(?:^|,)("(?:[^"\\]|\\.)*"|[^,]*)/g;
+        next unless @fields == 7 && $fields[5] eq "captain" && $fields[1] ne "done";
+        my ($id, $title, $body) = map { /^"/ ? $json->decode($_) : $_ } @fields[0,4,6];
+        my $occurrence = 1;
+        $occurrence++ while $body =~ /$leader/gm;
+        $title =~ tr/\t\r\n/   /;
+        utf8::encode($title) if utf8::is_utf8($title);
+        print "$id\t$occurrence\t$title\n";
+      }
+    ' "$RESOLUTION_LEADER"
+}
+
+command_diverged_mates() {
+  local resolve held f origin home copies rows id occurrence title key verb
+  resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
+  held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
+  for f in "$STATE"/*.meta; do
+    [ -f "$f" ] && [ -r "$f" ] && [ ! -L "$f" ] || continue
+    origin=$(basename "$f"); origin=${origin%.meta}
+    [ "$(meta_value "$STATE/$origin.meta" kind)" = secondmate ] || continue
+    [ -z "$(meta_value "$f" remote_host)" ] || continue
+    home=$(meta_value "$STATE/$origin.meta" home)
+    [ -n "$home" ] && [ -d "$home/data" ] || continue
+    f="$STATE/$origin.status"
+    copies=$({
+      if [ -f "$f" ] && [ ! -L "$f" ]; then
+        grep -F 'key=captain-hold-' "$f" 2>/dev/null || true
+      fi
+    } | while IFS= read -r line; do
+        _fm_decision_fold_action "$line" "$resolve" "$held" secondmate
+        case "$_FM_FOLD_KEY" in captain-hold-?*-[0-9]*) ;; *) continue ;; esac
+        printf '%s\t%s\n' "$_FM_FOLD_KEY" "$_FM_FOLD_VERB"
+      done)
+    rows=$(captain_held_rows "$home/data") || continue
+    while IFS=$'\t' read -r id occurrence title; do
+      [ -n "$id" ] || continue
+      key="captain-hold-$id-$occurrence"
+      verb=$(printf '%s\n' "$copies" | awk -F'\t' -v key="$key" '$1 == key { last=$2 } END { print last }')
+      case "$verb" in
+        needs-decision|blocked) continue ;;
+        "$resolve") ;;
+        *) key=- ;;
+      esac
+      printf '%s\t%s\t%s\t%s\n' "$id" "$origin" "$key" "$(sanitize_field "$title")"
+    done <<EOF
+$rows
+EOF
+  done
+}
 
 # Every still-open task id in this home's backlog, one per line. Only the first
 # two comma-separated listing fields are read - both are slugs that precede any
@@ -2326,9 +2391,9 @@ open_task_ids() {
   local data
   data=$(fm_backlog_data_absolute "$DATA") || return 1
   fm_backlog_row_list "$data" 2>/dev/null | awk -F, '
-    /^  [A-Za-z0-9._-]+,/ {
+    /^  ([A-Za-z0-9._-]+|"[A-Za-z0-9._-]+"),/ {
       id = $1
-      sub(/^ +/, "", id)
+      gsub(/^ +"?|"$/, "", id)
       if ($2 != "done") print id
     }
   '
@@ -2338,8 +2403,8 @@ open_task_ids() {
 # over-includes tokens that are only prose, and status_key_closing_verb below is
 # what actually decides what the stream says about a key.
 status_log_key_tokens() {  # <status-file>
-  grep -o '\[key=[A-Za-z0-9._-]*\]' "$1" 2>/dev/null |
-    sed 's/^\[key=//; s/\]$//' | LC_ALL=C sort -u
+  grep -o 'key=[A-Za-z0-9._-]*' "$1" 2>/dev/null |
+    sed 's/^key=//' | LC_ALL=C sort -u
 }
 
 list_has_line() {  # <newline-separated-list> <value>
@@ -2352,7 +2417,7 @@ list_has_line() {  # <newline-separated-list> <value>
 command_diverged() {
   local ids resolve f origin tokens id keys key show title
   [ "$#" -eq 0 ] || { usage >&2; exit 2; }
-  # Both records must belong to the SAME home or the comparison is meaningless:
+  # Mate registrations and local comparisons require this home's state:
   # tasks-axi reads $FM_HOME's backlog, so a state dir pointed somewhere else
   # would report one home's status logs against another home's tasks. Every
   # production caller pairs the two; a mismatch stays silent rather than
@@ -2362,6 +2427,7 @@ command_diverged() {
   # compatibility floor and its extra probes: a listing this parser cannot read
   # simply yields no candidates and the report stays silent.
   command -v tasks-axi >/dev/null 2>&1 || return 0
+  command_diverged_mates
   ids=$(open_task_ids) || return 0
   [ -n "$ids" ] || return 0
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}

@@ -41,7 +41,11 @@ Other correlated mate-home status lines remain wrong-home evidence, while a remo
 The mate home's own status scans treat that remote channel the same way: `status_scan_parent_channel_exclude` in `bin/fm-classify-lib.sh` resolves the outbound path through the same `bin/fm-parent-channel-lib.sh` binding, and the watcher's signal scan and heartbeat backstop, the away-mode daemon's catch-all scan, and the fleet-wide folds skip exactly that resolved path, never a file name.
 The remote reply adapter already mirrors every channel line into the parent home, so folding the channel again here would only spin spurious wakes and a phantom `parent-replies` task, while a `parent-replies.status` in a main home or in a local mate is an ordinary task log that keeps folding and waking.
 A missed-reply escalation includes the complete first sighting path and line number in readable shell-escaped form.
-A correlated reply answers the request, not the work behind it.
+The parent keeps the full marked request body alongside its short summary in the [pending-reply record](../bin/fm-pending-reply-lib.sh).
+A correlated `done`, `failed`, or `resolved` answers the request without establishing that any child work finished.
+A correlated `needs-decision` or `blocked` answers it only when the decision fold accepts the opening declaration.
+The [status parser](../bin/fm-classify-lib.sh) accepts timestamp or mate/correlation tag prefixes and an unbracketed `key=<slug>` immediately after either opening verb. A leading bare correlation token does not introduce a declaration.
+Other correlated lines acknowledge delivery and stop automatic recovery while the request stays open for a result with the same token.
 [Correlated reply child state](configuration.md#correlated-reply-child-state-configreply-child-state) describes the optional record path and its separate parent and secondmate opt-ins.
 
 ## What is deliberately not built

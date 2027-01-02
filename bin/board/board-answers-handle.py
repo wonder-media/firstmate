@@ -259,7 +259,7 @@ def discard_card(b, home, d, answer_id):
             is_open "$@" || exit 0
             rc=0
             fm_wake_status_append_self_announced "$4" "$2" "resolved [key=$3]: $5" || rc=$?
-            [ "$rc" -ne 2 ] && ! is_open "$@"
+            [ "$rc" -lt 2 ] && ! is_open "$@"
         ''','board',m.ROOT/'bin/fm-wake-lib.sh',m.ROOT/'bin/fm-classify-lib.sh',
                status,d['decision_key'],home/'state',m.DISCARD_REASON],home)
 

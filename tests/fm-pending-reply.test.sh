@@ -141,6 +141,77 @@ latest_record_body() {  # <home> <task>
 
 # --- tests ------------------------------------------------------------------
 
+test_result_verbs_and_acknowledged_restatement() {
+  local home state mate corr verb
+  home=$(setup_parent ack-repair)
+  state="$home/state"
+  mate=$(bind_local_mate "$home" mate)
+  export FM_PENDING_REPLY_NOW=11000
+  fm_write_secondmate_meta "$state/mate.meta" "$mate"
+  for verb in "done" blocked needs-decision failed resolved; do
+    corr=$(fm_pending_reply_create "$home" "$state" mate "audit")
+    fm_pending_reply_mark_delivered "$state" "$corr"
+    printf 'needs-decision [corr=%s] [key=client/approval]: approve?\nblocked [corr=%s]\n' \
+      "$corr" "$corr" >> "$state/mate.status"
+    printf '[corr=%s] blocked [key=pending-reply-test]: unrelated\n' "$corr" >> "$mate/state/mate.status"
+    printf 'corr=%s %s [key=choice]: ask\n' "$corr" "$verb" >> "$state/mate.status"
+    printf 'note [corr=%s]: received\nunknown corr=%s: waiting\n' "$corr" "$corr" >> "$state/mate.status"
+    fm_pending_reply_tick "$state"
+    [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "a non-result closed the request"
+    printf 'paused [corr=%s]: wait\n2026-12-15T21:04:11Z [fm-from-mate] corr=%s %s: report\n' \
+      "$corr" "$corr" "$verb" >> "$mate/state/mate.status"
+    fm_pending_reply_tick "$state"
+    [ "$(phase_of "$state" "$corr")" = resolved ] || fail "stranded $verb did not resolve"
+    grep -Fq "corr=$corr $verb: report" "$state/mate.status" || fail "missing restated $verb"
+  done
+  pass "only result verbs settle acknowledged requests through the mate channel"
+}
+
+test_acknowledgement_keeps_the_whole_ask_open_until_a_result() {
+  local home state corr status rec ask
+  home=$(setup_parent ack-only)
+  state="$home/state"
+  export FM_PENDING_REPLY_NOW=1000
+  ask=$'Audit the ledger for the captain.\nKeep the \\n literal and '"$(printf 'x%.0s' $(seq 1 200))"' END'
+  corr=$(fm_pending_reply_create "$home" "$state" "hibit" "$ask")
+  rec=$(fm_pending_reply_path "$state" "$corr")
+  [ "$(fm_pending_reply_request_text "$rec")" = "$ask" ] || fail "the whole ask was not stored"
+  fm_pending_reply_mark_delivered "$state" "$corr"
+  status="$state/hibit.status"
+  printf 'working [corr=%s]: received, on it\n' "$corr" > "$status"
+  (
+    eval "_orig_$(declare -f fm_pending_reply_set)"
+    # shellcheck disable=SC2329 # Called indirectly by fm_pending_reply_try_resolve.
+    fm_pending_reply_set() {
+      [ "$2" != phase ] || [ "$3" != acknowledged ] || return 1
+      _orig_fm_pending_reply_set "$@"
+    }
+    fm_pending_reply_try_resolve "$state" "$corr" || true
+  )
+  [ "$(phase_of "$state" "$corr")" = awaiting_report ] || fail "phase failure fixture did not fire"
+  if fm_pending_reply_try_resolve "$state" "$corr"; then
+    fail "an acknowledgement resolved the request"
+  fi
+  [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "phase should be acknowledged"
+  fm_pending_reply_task_has_open "$state" hibit || fail "an acknowledged request must stay open"
+  printf 'paused [corr=%s]: waiting\n' "$corr" >> "$status"
+  fm_pending_reply_tick "$state"
+  [ "$(fm_pending_reply_get "$rec" parent_status_scan_signature)" = "$(fm_pending_reply_file_signature "$status")" ] \
+    || fail "repeat acknowledgement did not refresh the scan signature"
+  [ "$(phase_of "$state" "$corr")" = acknowledged ] || fail "the tick moved an acknowledged request"
+  export FM_PENDING_REPLY_NOW=9000
+  fm_pending_reply_mark_turn_completed "$state" "$corr" request
+  if FM_PENDING_REPLY_SEND_HOOK=true fm_pending_reply_send_recovery "$state" "$corr" 2>/dev/null \
+    || fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null; then
+    fail "an acknowledged request must not be chased or escalated"
+  fi
+  printf '2026-12-15T21:04:11Z working corr=%s: still on it\ndone [corr=%s]: ledger clean\n' \
+    "$corr" "$corr" >> "$status"
+  fm_pending_reply_tick "$state"
+  [ "$(phase_of "$state" "$corr")" = resolved ] || fail "a result should resolve an acknowledged request"
+  pass "an acknowledgement keeps the whole ask open until a result arrives"
+}
+
 test_normal_correlated_reply_resolves_once() {
   local home state corr status rec
   home=$(setup_parent resolve-once)
@@ -347,12 +418,12 @@ test_recovery_fresh_status_read_resolves_before_firing() {
     fail "setup: nothing should resolve yet"
   fi
 
-  # The correlated reply lands, carrying a non-terminal verb, in a write the
+  # The correlated reply lands, in a write the
   # cached signature cannot see (for example a same-size rewrite inside the
   # stat timestamp granularity): the cache now matches the file that holds it,
   # so only a read that bypasses the cache can find the reply.
   rec=$(fm_pending_reply_path "$state" "$corr")
-  printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+  printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
   fm_pending_reply_set "$rec" parent_status_scan_signature "$(fm_pending_reply_file_signature "$status")"
   if fm_pending_reply_try_resolve "$state" "$corr"; then
     fail "setup: the cached signature should hide the reply from a cached read"
@@ -378,7 +449,7 @@ test_recovery_fresh_status_read_resolves_before_firing() {
   export FM_PENDING_REPLY_NOW=31120
   fm_pending_reply_send_recovery "$state" "$corr" || fail "setup: recovery send failed"
   fm_pending_reply_mark_turn_completed "$state" "$corr" recovery
-  printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+  printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
   fm_pending_reply_set "$rec" parent_status_scan_signature "$(fm_pending_reply_file_signature "$status")"
   export FM_PENDING_REPLY_NOW=31240
   fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null \
@@ -391,7 +462,7 @@ test_recovery_fresh_status_read_resolves_before_firing() {
 
   unset FM_PENDING_REPLY_SEND_HOOK
   export FM_PENDING_REPLY_GRACE_SECS=0
-  pass "one fresh status read immediately before firing catches a just-landed reply, any verb"
+  pass "one fresh status read immediately before firing catches a just-landed result"
 }
 
 test_partial_resolve_write_blocks_firing() {
@@ -417,7 +488,7 @@ test_partial_resolve_write_blocks_firing() {
     corr=$(fm_pending_reply_create "$home" "$state" "hibit" "partial resolve before recovery")
     fm_pending_reply_mark_delivered "$state" "$corr"
     fm_pending_reply_mark_turn_completed "$state" "$corr" request
-    printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+    printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
     if FAIL_RESOLVED_EPOCH=1 FM_PENDING_REPLY_SEND_HOOK=recovery_hook fm_pending_reply_send_recovery "$state" "$corr" 2>/dev/null; then
       fail "recovery must not fire after a partial resolve"
     fi
@@ -431,7 +502,7 @@ test_partial_resolve_write_blocks_firing() {
     FM_PENDING_REPLY_SEND_HOOK=true fm_pending_reply_send_recovery "$state" "$corr" \
       || fail "setup: recovery send failed"
     fm_pending_reply_mark_turn_completed "$state" "$corr" recovery
-    printf 'working [corr=%s]: still wrapping up\n' "$corr" >> "$status"
+    printf 'done [corr=%s]: wrapped up\n' "$corr" >> "$status"
     FAIL_RESOLVED_EPOCH=1 fm_pending_reply_maybe_escalate "$state" "$corr" 2>/dev/null || true
     [ "$(phase_of "$state" "$corr")" = resolved ] \
       || fail "partial resolve should block escalation, got $(phase_of "$state" "$corr")"
@@ -959,6 +1030,15 @@ test_delivery_confirmation_fallback_reconciles() {
     escalations=$(grep -Fc "blocked [key=pending-reply-$prepared_corr]" "$state/hibit.status")
     [ "$escalations" = 1 ] \
       || fail "delivery-unknown escalation should publish once, got $escalations"
+    printf 'working [corr=%s]: received\n' "$prepared_corr" >> "$state/hibit.status"
+    fm_pending_reply_tick "$state"
+    [ "$(phase_of "$state" "$prepared_corr")" = acknowledged ] || fail "late acknowledgement lost"
+    [ "$(fm_pending_reply_get "$prepared_rec" delivered_epoch)" = 5760 ] || fail "delivery evidence lost"
+    if fm_pending_reply_corr_reusable "$state" "$prepared_corr" hibit; then
+      fail "received request remained eligible for resend"
+    fi
+    fm_pending_reply_confirm_delivery "$state" "$prepared_corr" || fail "sender confirmation failed"
+    [ "$(phase_of "$state" "$prepared_corr")" = acknowledged ] || fail "confirmation reset acknowledgement"
     printf 'done [corr=%s]: late report proves delivery\n' "$prepared_corr" >> "$state/hibit.status"
     fm_pending_reply_tick "$state" || fail "watcher should accept a late delivery report"
     [ "$(phase_of "$state" "$prepared_corr")" = resolved ] \
@@ -2468,6 +2548,8 @@ test_new_id_falls_back_without_openssl() {
 # --- run --------------------------------------------------------------------
 
 test_child_results_are_off_by_default
+test_result_verbs_and_acknowledged_restatement
+test_acknowledgement_keeps_the_whole_ask_open_until_a_result
 test_normal_correlated_reply_resolves_once
 test_completed_turn_no_report_triggers_one_recovery
 test_recovery_waits_while_the_mate_has_an_open_decision

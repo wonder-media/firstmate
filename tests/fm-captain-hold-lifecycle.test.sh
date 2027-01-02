@@ -1460,6 +1460,18 @@ EOF
   assert_equals 3 "$(grep -c 'captain-hold-dated-call-1' "$channel")" \
     "an exact retry of the latest hold state duplicated the parent line: $(cat "$channel")"
 
+  printf 'needs-decision key=captain-hold-dated-call-1: different choice\n' >> "$channel"
+  run_captain "$mate" hold dated-call --reason "dated choice pending" --until 2099-01-01 >/dev/null \
+    || fail "restoring a hold after a bare-key update failed"
+  assert_equals 'needs-decision [key=captain-hold-dated-call-1] [until=2099-01-01]: captain hold dated-call: dated choice pending' \
+    "$(tail -n 1 "$channel" | sed -E 's/ \[at=[0-9]+\]//')" \
+    "a bare-key update hid the restored owner reason"
+  printf 'blocked key=captain-hold-dated-call-10: another occurrence\n' >> "$channel"
+  run_captain "$mate" hold dated-call --reason "dated choice pending" --until 2099-01-01 >/dev/null \
+    || fail "retry after an unrelated update failed"
+  assert_equals 4 "$(grep -Fc 'key=captain-hold-dated-call-1]' "$channel")" \
+    "a different occurrence defeated retry suppression"
+
   run_captain "$mate" hold mate-call --title "Choose the mate release" \
     --reason "release choice pending" --repo sample >/dev/null \
     || fail "mate hold failed"
@@ -2824,6 +2836,162 @@ test_board_answer_reaches_the_keyed_answer_intake
 test_chat_channel_feeds_the_same_keyed_answer_intake
 test_origin_slug_validation_precedes_path_construction
 test_status_resolution_over_an_open_hold_is_signalled
+test_missed_mate_rehold_stays_visible() {
+  local home mate out
+  home=$(make_home missed-main)
+  mate=$(make_home missed-owner)
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  tasks_in "$mate" add route "Choose, then ship" >/dev/null || fail "create route"
+  run_captain "$mate" hold route --reason "choose" >/dev/null || fail "first hold"
+  printf 'needs-decision [key=captain-hold-route-1]: choose\n' > "$home/state/mate.status"
+  printf 'Take A, then ship.\n' > "$mate/answer"
+  run_captain "$mate" answer route --decision-file "$mate/answer" --release >/dev/null || fail "release route"
+  run_captain "$mate" hold route --reason "choose again" >/dev/null || fail "second hold"
+  out=$(run_captain "$home" diverged)
+  [ "$out" = "route	mate	-	Choose, then ship" ] || fail "old copy hid the new hold: $out"
+  printf 'blocked [key=captain-hold-route-2]: choose again\n' >> "$home/state/mate.status"
+  [ -z "$(run_captain "$home" diverged)" ] || fail "current copy was reported missing"
+  pass "only the current mate hold occurrence restores visibility"
+}
+
+test_missed_mate_rehold_stays_visible
+test_numeric_mate_hold_ids_stay_distinct() {
+  local home mate out id
+  home=$(make_home numeric-main)
+  mate=$(make_home numeric-owner)
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  for id in 001 1; do
+    tasks_in "$mate" add "$id" "Choose route $id" >/dev/null || fail "create $id"
+    tasks_in "$mate" hold "$id" --reason "choose" --kind captain >/dev/null || fail "hold $id"
+  done
+  printf 'needs-decision [key=captain-hold-001-1]: choose\n' > "$home/state/mate.status"
+  out=$(run_captain "$home" diverged)
+  [ "$out" = "1	mate	-	Choose route 1" ] || fail "001 hid the missing copy for 1: $out"
+  printf 'resolved [key=captain-hold-1-1]: closed\n' >> "$home/state/mate.status"
+  out=$(run_captain "$home" diverged)
+  [ "$out" = "1	mate	captain-hold-1-1	Choose route 1" ] || fail "distinct occurrences merged: $out"
+  pass "mate hold IDs preserve leading zeros"
+}
+
+test_numeric_mate_hold_ids_stay_distinct
+test_closed_copy_of_a_secondmate_hold_is_signalled_while_the_mate_holds_it() {
+  local home mate out drain id=sample-mate-call
+  home=$(make_home mate-copy-main)
+  mate=$(make_home mate-copy-owner)
+  tasks_in "$mate" add "$id" "Choose the sample route" --kind captain --repo sample >/dev/null \
+    || fail "could not create the mate's captain call"
+  tasks_in "$mate" hold "$id" --reason "captain choice pending" --kind captain >/dev/null \
+    || fail "could not hold the mate's captain call"
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  out=$(run_captain "$home" diverged)
+  assert_contains "$out" "$id	mate	-" "missing status log hid a held question"
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate" remote_host=elsewhere
+  out=$(run_captain "$home" diverged)
+  [ -z "$out" ] || fail "read a remote mate's local namesake"
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+  cat > "$home/state/mate.status" <<EOF
+needs-decision [key=captain-hold-$id-1]: captain hold $id: choose
+resolved [key=captain-hold-$id-1]: cleanup: duplicate, tracked on mate:$id
+EOF
+  out=$(run_captain "$home" diverged) || fail "diverged failed on a second mate's closed copy"
+  [ "$out" = "$id	mate	captain-hold-$id-1	Choose the sample route" ] \
+    || fail "closing main's copy hid a question the mate still holds: $out"
+  drain=$(run_drain "$home") || fail "the drain failed on a second mate's closed copy"
+  printf '%s\n' "$drain" | grep -F "$id [key=captain-hold-$id-1]" >/dev/null \
+    || fail "the closed copy never reached the drain: $drain"
+
+  # Re-raising the question puts it back on the open list, so nothing to report.
+  printf 'needs-decision key=captain-hold-%s-1: captain hold %s: choose\n' "$id" "$id" \
+    >> "$home/state/mate.status"
+  out=$(run_captain "$home" diverged) || fail "diverged failed after the re-raise"
+  [ -z "$out" ] || fail "an open copy was reported as hidden: $out"
+
+  (
+    # shellcheck source=/dev/null
+    . "$ROOT/bin/fm-wake-lib.sh"
+    export FM_HOME="$home"
+    local log="$home/state/mate.status" close="resolved [key=captain-hold-$id-1]: cleanup"
+    fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
+    assert_not_contains "$(tail -1 "$log")" "resolved" "cleanup hid an open hold"
+    fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate/missing"
+    fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
+    assert_not_contains "$(tail -1 "$log")" "resolved" "cleanup closed an unreadable hold"
+    fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate"
+    local rc=0
+    fm_wake_status_append_self_announced "$home/state" "$log" "resolved [key=captain-hold-missing-1]: cleanup" || rc=$?
+    [ "$rc" = 3 ] || fail "absent owner task did not veto cleanup"
+    tasks_in "$mate" 'done' "$id" >/dev/null || fail "could not close the mate's call"
+    fm_wake_status_append_self_announced "$home/state" "$log" "$close" || true
+    assert_contains "$(tail -1 "$log")" "resolved" "released hold could not close"
+  ) || fail "mate cleanup guard failed"
+  out=$(run_captain "$home" diverged) || fail "diverged failed after the owner closed it"
+  [ -z "$out" ] || fail "a question the owner closed was still reported: $out"
+  local n title
+  title=$(printf '%0200d' 1)
+  for n in {1..11}; do
+    tasks_in "$mate" add "long-$n" "$title" >/dev/null || fail "create long hold"
+    tasks_in "$mate" hold "long-$n" --kind captain --reason "choose" >/dev/null || fail "hold long row"
+  done
+  drain=$(run_drain "$home") || fail "drain failed at cap"
+  assert_contains "$drain" "2 more omitted (byte cap). Full list: bin/fm-captain-hold.sh diverged" "missing overflow count or command"
+  pass "a closed main copy stays visible exactly while the second mate still holds the question"
+}
+
+test_closed_copy_of_a_secondmate_hold_is_signalled_while_the_mate_holds_it
+test_record_hygiene_lists_unheld_rows_waiting_on_someone() {
+  local home mate out
+  home=$(make_home waiting-main)
+  mate=$(make_home waiting-owner)
+  fm_write_meta "$home/state/mate.meta" kind=secondmate "home=$mate" window=x
+  printf 'Approved.\n\nWaiting on the captain is over. The report due Dec 20, 2026 was sent.\n' > "$home/answer.txt"
+  tasks_in "$home" add released-work "Ship the widget" >/dev/null
+  printf 'Still waiting on the owner. Export due Dec 21, 2026.\n' > "$mate/body.txt"
+  tasks_in "$mate" add remaining-work "Export widget" --body-file "$mate/body.txt" >/dev/null
+  run_captain "$home" hold released-work --reason "choose" >/dev/null || fail "hold main work"
+  run_captain "$mate" hold remaining-work --reason "choose" >/dev/null || fail "hold mate work"
+  run_captain "$home" answer released-work --decision-file "$home/answer.txt" --release >/dev/null || fail "release main work"
+  run_captain "$mate" answer remaining-work --decision-file "$home/answer.txt" --release >/dev/null || fail "release mate work"
+  tasks_in "$home" add system-wait "Waiting on GitHub checks" >/dev/null
+  tasks_in "$mate" add calendar-wait "Awaiting Monday deployment" >/dev/null
+  tasks_in "$mate" add vault-wait "Waiting on vault" >/dev/null
+  tasks_in "$home" add leap-day "Export due Feb 29" >/dev/null
+  tasks_in "$home" add wait-person "Sample item, waiting on the captain" >/dev/null
+  tasks_in "$home" add wait-name "Sample notice" >/dev/null
+  printf 'Status: awaiting Dana before the send.\n' > "$home/body.txt"
+  tasks_in "$home" update wait-name --body-file "$home/body.txt" >/dev/null
+  tasks_in "$home" add late-promise "Sample export, promised for Tue Dec 22" >/dev/null
+  tasks_in "$home" add future-year "Report due Dec 22, 2027" >/dev/null
+  tasks_in "$mate" add past-year "Report due Jan 9, 2026" >/dev/null
+  mkdir -p "$home/state/pending-replies"
+  printf 'phase=acknowledged\nacked_epoch=1\ntask_id=old-ack\n' > "$home/state/pending-replies/old-ack"
+  tasks_in "$home" add future-promise "Report due 2027-01-09" >/dev/null
+  tasks_in "$home" add plain-row "Tidy the sample list" >/dev/null
+  tasks_in "$home" add held-row "Waiting on the captain" >/dev/null
+  tasks_in "$home" hold held-row --reason "captain choice" --kind captain >/dev/null
+  tasks_in "$mate" add mate-wait "Sample job, waiting on captain" >/dev/null
+  out=$(
+    export PATH="$home/fakebin:$PATH" REAL_TASKS_AXI="$TASKS_AXI_BIN"
+    STATE="$home/state" DATA="$home/data" SCRIPT_DIR="$ROOT/bin" FM_HOME="$home"
+    export STATE DATA SCRIPT_DIR FM_HOME
+    export FM_RECORD_HYGIENE_TODAY=2026-12-29
+    for lib in fm-classify-lib fm-backend fm-tasks-axi-lib fm-backlog-transition-lib fm-timeout-lib fm-record-hygiene-lib; do
+      # shellcheck source=/dev/null
+      . "$ROOT/bin/$lib.sh"
+    done
+    record_hygiene_report
+    FM_RECORD_HYGIENE_TODAY=2028-03-01 record_hygiene_waiting_rows "$DATA" leap/ 10 | grep -F "leap/leap-day"
+  )
+  for row in 'mate/remaining-work (waits on someone; promised 2026-12-21)' 'wait-person (waits on someone)' 'wait-name (waits on someone)' \
+    'leap/leap-day (promised 2028-02-29)' 'mate/past-year (promised 2026-01-09)' 'late-promise (promised 2026-12-22)' 'mate/mate-wait (waits on someone)'; do
+    assert_contains "$out" "RECORD_HYGIENE: open, not held: $row" "a waiting row was not listed: $row"
+  done
+  for row in released-work system-wait calendar-wait vault-wait old-ack future-year future-promise plain-row held-row; do
+    assert_not_contains "$out" "$row" "a row that is not waiting was listed: $row"
+  done
+  pass "the record review lists open, unheld rows waiting on a person or past a promised date"
+}
+
+test_record_hygiene_lists_unheld_rows_waiting_on_someone
 test_legitimate_holds_produce_no_divergence_signal
 test_verify_resolves_a_hold_migrated_to_beads_notes
 test_verify_resolves_a_hold_migrated_under_the_configured_prefix

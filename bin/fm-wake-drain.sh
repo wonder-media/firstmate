@@ -582,6 +582,9 @@ print_record_divergence_section() {
   while IFS=$(printf '\t') read -r task origin key title; do
     [ -n "$task" ] || continue
     line="$task [key=$key] reads resolved in $origin's status log but is still held for the captain"
+    if [ "$key" = - ]; then
+      line="$task is held for the captain in $origin with no open main copy"
+    fi
     [ -z "$title" ] || line="$line: $title"
     fm_cap_line_var "$line" $((item_bytes - 1))
     line=$FM_LINE_CAP_LINE
@@ -599,16 +602,16 @@ $diverged
 EOF
 
   [ "$shown" -gt 0 ] || [ "$omitted" -gt 0 ] || return 0
-  printf 'RECORD DIVERGENCE (answered in the status log, still held in the backlog - nothing was closed automatically):\n' || return 1
+  printf 'RECORD DIVERGENCE (still held in the backlog without an open decision - nothing was closed automatically):\n' || return 1
   printf '%s' "$output" || return 1
   if [ "$omitted" -gt 0 ]; then
-    printf 'RECORD DIVERGENCE: %d more omitted (byte cap)\n' "$omitted" || return 1
+    printf 'RECORD DIVERGENCE: %d more omitted (byte cap). Full list: bin/fm-captain-hold.sh diverged\n' "$omitted" || return 1
   fi
   # Both directions, deliberately. The status resolution is not proof the
   # captain ruled: a call can dissolve, or turn out to have been a question of
   # fact. Reconcile with what actually happened - never by closing on the
   # strength of this line.
-  printf 'RECORD DIVERGENCE: reconcile each one - record the captain'"'"'s own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain'"'"'s word.\n' || return 1
+  printf 'RECORD DIVERGENCE: reconcile each one - record the captain'"'"'s own words with bin/fm-captain-hold.sh answer <task> --decision-file <path>, or re-open the status decision when that resolution was not the captain'"'"'s word. A second mate'"'"'s task is answered or re-raised in that mate'"'"'s own home.\n' || return 1
 }
 
 # Print BRANCH OUTCOMES: what the supervision host's session recorded since

@@ -3424,6 +3424,23 @@ fm_wake_status_mark_current() {  # <state> <status-file>
   fm_wake_status_seen_commit "$1" "$2" "$size" "$ident"
 }
 
+fm_mate_hold_can_close() (
+  local meta=${1%.status}.meta key=$2 mate_home id rc=0
+  case "$key" in captain-hold-?*-[0-9]*) ;; *) return 0 ;; esac
+  case "${key##*-}" in *[!0-9]*) return 0 ;; esac
+  [ -f "$meta" ] && [ -r "$meta" ] && [ ! -L "$meta" ] || return 1
+  # shellcheck source=/dev/null
+  . "$FM_WAKE_LIB_DIR/fm-backend.sh" || return 1
+  case "$(fm_meta_get "$meta" kind)" in secondmate) ;; "") return 1 ;; *) return 0 ;; esac
+  [ -z "$(fm_meta_get "$meta" remote_host)" ] || return 1
+  mate_home=$(fm_meta_get "$meta" home)
+  [ -n "$mate_home" ] && [ -d "$mate_home/data" ] || return 1
+  id=${key#captain-hold-}
+  FM_HOME="$mate_home" FM_DATA_OVERRIDE='' FM_STATE_OVERRIDE='' FM_CONFIG_OVERRIDE='' \
+    "$FM_WAKE_LIB_DIR/fm-captain-hold.sh" open "${id%-*}" --distinguish-absent || rc=$?
+  [ "$rc" -eq 1 ]
+)
+
 # Guarded self-announced status append - the one dedup primitive for the status
 # lines THIS home's own machinery writes as bookkeeping it has already presented
 # in the very turn or tick that writes them (answerer-closes resolved lines, a
@@ -3462,7 +3479,7 @@ fm_wake_status_mark_current() {  # <state> <status-file>
 # and one that suppresses a repeat must ask status_event_recorded rather than
 # compare exact bytes.
 # Returns 0 appended and self-announced, 1 appended but left for the watcher
-# (the safe direction), 2 the append itself failed.
+# (the safe direction), 2 the append itself failed, 3 the owner refused closure.
 fm_wake_status_append_self_announced() {  # <state> <status-file> <line>...
   local state=$1 file=$2 line appended=0 pre_size='' pre_ident='' post_size post_ident
   local classified folded lag span_rc=0
@@ -3470,6 +3487,11 @@ fm_wake_status_append_self_announced() {  # <state> <status-file> <line>...
   shift 2
   _fm_wake_require_classify || return 1
   for line in "$@"; do
+    case "$line" in
+      'resolved [key=captain-hold-'*|'captain-held [key=captain-hold-'*)
+        local key=${line#*key=}
+        fm_mate_hold_can_close "$file" "${key%%]*}" || return 3 ;;
+    esac
     stamped+=("$(status_stamp_line "$line")")
   done
   if [ -e "$file" ]; then
